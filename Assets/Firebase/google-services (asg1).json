@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "856553183353",
+    "project_id": "skibiridithdda",
+    "storage_bucket": "skibiridithdda.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:856553183353:android:d8297e9560d4d669239ca8",
+        "android_client_info": {
+          "package_name": "com.unity.template.ar_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyArHVTUd7B74oRlhqhwdLO0tfGoTI-_6rY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
