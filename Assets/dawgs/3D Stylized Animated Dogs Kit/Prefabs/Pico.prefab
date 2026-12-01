@@ -2327,7 +2327,7 @@ GameObject:
   - component: {fileID: 7463337142469929755}
   - component: {fileID: 4612927232162011961}
   m_Layer: 0
-  m_Name: chihuahua
+  m_Name: Pico
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

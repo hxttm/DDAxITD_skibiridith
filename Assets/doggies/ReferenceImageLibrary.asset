@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 848409ee8ba454f42a5ddff137688a27, type: 3}
+  m_Name: ReferenceImageLibrary
+  m_EditorClassIdentifier: Unity.XR.ARSubsystems::UnityEngine.XR.ARSubsystems.XRReferenceImageLibrary
+  m_GuidLow: 5512792836635600166
+  m_GuidHigh: 2137663767552696221
+  m_DataStore:
+    m_Storage: []
+  m_Images:
+  - m_SerializedGuid:
+      m_GuidLow: 5371843101471780920
+      m_GuidHigh: 2757747282375156634
+    m_SerializedTextureGuid:
+      m_GuidLow: 2946634378178683812
+      m_GuidHigh: 16466248051735024811
+    m_Size: {x: 0.7, y: 0.7}
+    m_SpecifySize: 1
+    m_Name: Bao
+    m_Texture: {fileID: 2800000, guid: e24b63a48c5a28e4ab5422735cdd83e4, type: 3}
+  - m_SerializedGuid:
+      m_GuidLow: 5380474508813965829
+      m_GuidHigh: 5425103650047670419
+    m_SerializedTextureGuid:
+      m_GuidLow: 11390887929270362375
+      m_GuidHigh: 867329816248703608
+    m_Size: {x: 0.7, y: 0.7}
+    m_SpecifySize: 1
+    m_Name: Biscuit
+    m_Texture: {fileID: 2800000, guid: 5c71e10790389e1478da9b60df5f090c, type: 3}
+  - m_SerializedGuid:
+      m_GuidLow: 5417588756731382464
+      m_GuidHigh: 8567871132468253609
+    m_SerializedTextureGuid:
+      m_GuidLow: 10062186354859793238
+      m_GuidHigh: 11974972829953269976
+    m_Size: {x: 0.7, y: 0.7}
+    m_SpecifySize: 1
+    m_Name: Lucky
+    m_Texture: {fileID: 2800000, guid: 91335b56112d8ba4d8a051bc57a62fa6, type: 3}
+  - m_SerializedGuid:
+      m_GuidLow: 4729961349370587015
+      m_GuidHigh: 354087941431444655
+    m_SerializedTextureGuid:
+      m_GuidLow: 5896448046536009030
+      m_GuidHigh: 7379604320398291832
+    m_Size: {x: 0.7, y: 0.7}
+    m_SpecifySize: 1
+    m_Name: Pico
+    m_Texture: {fileID: 2800000, guid: f2532546644151d4783347d4079f6966, type: 3}
+  - m_SerializedGuid:
+      m_GuidLow: 5490355133117687317
+      m_GuidHigh: 6171859831905737126
+    m_SerializedTextureGuid:
+      m_GuidLow: 9269708523942589064
+      m_GuidHigh: 5713571989278967962
+    m_Size: {x: 0.7, y: 0.7}
+    m_SpecifySize: 1
+    m_Name: Rex
+    m_Texture: {fileID: 2800000, guid: 1d0232889eca80a49a4898d373af4a4f, type: 3}

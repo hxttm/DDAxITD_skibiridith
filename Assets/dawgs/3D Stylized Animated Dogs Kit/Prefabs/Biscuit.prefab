@@ -2970,7 +2970,7 @@ GameObject:
   - component: {fileID: 4291414336234631490}
   - component: {fileID: 1854653019693737733}
   m_Layer: 0
-  m_Name: corgi
+  m_Name: Biscuit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
