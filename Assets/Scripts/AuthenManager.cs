@@ -1,0 +1,251 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+using Firebase;
+using Firebase.Auth;
+using Firebase.Extensions;
+using TMPro;
+
+public class AuthManager : MonoBehaviour
+{
+    [Header("Auth UI Panels")]
+    public GameObject authPanel;
+    public GameObject mainAppPanel;
+
+    [Header("Input Fields")]
+    public TMP_InputField emailInput;
+    public TMP_InputField passwordInput;
+
+    [Header("Buttons & Feedback")]
+    public Button loginButton;
+    public Button signUpButton;
+    public Button guestButton;
+    public TMP_Text statusText;
+
+    public static event Action<FirebaseUser> OnUserAuthenticated;
+
+    private FirebaseAuth auth;
+    private bool isFirebaseReady = false;
+    private bool isBusy = false;
+
+    void Awake()
+    {
+        if (loginButton != null) loginButton.interactable = false;
+        if (signUpButton != null) signUpButton.interactable = false;
+        if (guestButton != null) guestButton.interactable = false;
+
+        SetStatus("Initializing Firebase...", false);
+
+        FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(task =>
+        {
+            if (task.Result != DependencyStatus.Available)
+            {
+                SetStatus($"Firebase setup error: {task.Result}", true);
+                Debug.LogError($"Could not resolve Firebase dependencies: {task.Result}");
+                return;
+            }
+
+            auth = FirebaseAuth.DefaultInstance;
+            isFirebaseReady = true;
+
+            if (loginButton != null) loginButton.interactable = true;
+            if (signUpButton != null) signUpButton.interactable = true;
+            if (guestButton != null) guestButton.interactable = true;
+
+            SetStatus("Enter your email and password to continue.", false);
+
+            // Auto-continue if already signed in from a previous session
+            if (auth.CurrentUser != null)
+            {
+                HandleAuthSuccess(auth.CurrentUser, "Welcome back!");
+            }
+        });
+    }
+
+    public void SignUp()
+    {
+        if (!ValidateInputs(out string email, out string password)) return;
+
+        SetBusy(true, "Creating account...");
+
+        auth.CreateUserWithEmailAndPasswordAsync(email, password)
+            .ContinueWithOnMainThread(task =>
+            {
+                SetBusy(false, "");
+
+                if (task.IsCanceled)
+                {
+                    SetStatus("Sign up was cancelled.", true);
+                    return;
+                }
+
+                if (task.IsFaulted)
+                {
+                    SetStatus(GetFriendlyAuthError(task.Exception), true);
+                    Debug.LogError($"SignUp failed: {task.Exception}");
+                    return;
+                }
+
+                HandleAuthSuccess(task.Result.User, "Account created! Welcome.");
+            });
+    }
+
+    public void LogIn()
+    {
+        if (!ValidateInputs(out string email, out string password)) return;
+
+        SetBusy(true, "Logging in...");
+
+        auth.SignInWithEmailAndPasswordAsync(email, password)
+            .ContinueWithOnMainThread(task =>
+            {
+                SetBusy(false, "");
+
+                if (task.IsCanceled)
+                {
+                    SetStatus("Login was cancelled.", true);
+                    return;
+                }
+
+                if (task.IsFaulted)
+                {
+                    SetStatus(GetFriendlyAuthError(task.Exception), true);
+                    Debug.LogError($"LogIn failed: {task.Exception}");
+                    return;
+                }
+
+                HandleAuthSuccess(task.Result.User, "Logged in successfully!");
+            });
+    }
+
+    public void ContinueAsGuest()
+    {
+        if (!isFirebaseReady || isBusy) return;
+
+        SetBusy(true, "Signing in as guest...");
+
+        auth.SignInAnonymouslyAsync()
+            .ContinueWithOnMainThread(task =>
+            {
+                SetBusy(false, "");
+
+                if (task.IsCanceled || task.IsFaulted)
+                {
+                    SetStatus("Could not start guest session.", true);
+                    Debug.LogError($"Anonymous sign-in failed: {task.Exception}");
+                    return;
+                }
+
+                HandleAuthSuccess(task.Result.User, "Signed in as guest.");
+            });
+    }
+
+    public void SignOut()
+    {
+        if (auth != null && auth.CurrentUser != null)
+        {
+            auth.SignOut();
+        }
+
+        if (mainAppPanel != null) mainAppPanel.SetActive(false);
+        if (authPanel != null) authPanel.SetActive(true);
+        if (passwordInput != null) passwordInput.text = "";
+
+        SetStatus("Signed out. Please log in or sign up.", false);
+    }
+
+    public string GetCurrentUserId()
+    {
+        return auth?.CurrentUser?.UserId ?? "";
+    }
+
+    private bool ValidateInputs(out string email, out string password)
+    {
+        email = emailInput != null ? emailInput.text.Trim() : "";
+        password = passwordInput != null ? passwordInput.text : "";
+
+        if (!isFirebaseReady)
+        {
+            SetStatus("Firebase is still starting up. Please wait.", true);
+            return false;
+        }
+
+        if (isBusy) return false;
+
+        if (string.IsNullOrEmpty(email) || !email.Contains("@"))
+        {
+            SetStatus("Please enter a valid email address.", true);
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(password) || password.Length < 6)
+        {
+            SetStatus("Password must be at least 6 characters.", true);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void HandleAuthSuccess(FirebaseUser user, string message)
+    {
+        SetStatus(message, false);
+        Debug.Log($"Authenticated User UID: {user.UserId} | Email: {user.Email ?? "Guest"}");
+
+        if (authPanel != null) authPanel.SetActive(false);
+        if (mainAppPanel != null) mainAppPanel.SetActive(true);
+
+        OnUserAuthenticated?.Invoke(user);
+    }
+
+    private void SetBusy(bool busy, string message)
+    {
+        isBusy = busy;
+        bool enableButtons = isFirebaseReady && !busy;
+
+        if (loginButton != null) loginButton.interactable = enableButtons;
+        if (signUpButton != null) signUpButton.interactable = enableButtons;
+        if (guestButton != null) guestButton.interactable = enableButtons;
+
+        if (!string.IsNullOrEmpty(message))
+        {
+            SetStatus(message, false);
+        }
+    }
+
+    private void SetStatus(string message, bool isError)
+    {
+        if (statusText == null) return;
+        statusText.text = message;
+        statusText.color = isError ? new Color(0.95f, 0.3f, 0.3f) : new Color(0.85f, 0.95f, 0.85f);
+    }
+
+    private string GetFriendlyAuthError(AggregateException exception)
+    {
+        if (exception == null) return "Authentication failed.";
+
+        foreach (var inner in exception.Flatten().InnerExceptions)
+        {
+            if (inner is FirebaseException fbEx)
+            {
+                switch ((AuthError)fbEx.ErrorCode)
+                {
+                    case AuthError.EmailAlreadyInUse:
+                        return "That email is already registered. Try logging in instead.";
+                    case AuthError.InvalidEmail:
+                        return "Invalid email format.";
+                    case AuthError.WeakPassword:
+                        return "Password is too weak (use at least 6 characters).";
+                    case AuthError.WrongPassword:
+                    case AuthError.UserNotFound:
+                    case AuthError.InvalidCredential:
+                        return "Incorrect email or password.";
+                    case AuthError.NetworkRequestFailed:
+                        return "Network error. Check your internet connection.";
+                }
+            }
+        }
+
+        return "Authentication failed. Please check your details and try again.";
+    }
+}
