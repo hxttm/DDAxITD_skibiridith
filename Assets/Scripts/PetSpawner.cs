@@ -14,29 +14,27 @@ public class PetSpawner : MonoBehaviour
         Debug.Log("SPAWNER READY, library: " + manager.referenceLibrary);
         manager.trackablesChanged.AddListener(OnChanged);
     }
-
     void OnDisable() { manager.trackablesChanged.RemoveListener(OnChanged); }
 
     void OnChanged(ARTrackablesChangedEventArgs<ARTrackedImage> e)
-{
-    foreach (var img in e.added)   TrySpawn(img);
-    foreach (var img in e.updated) TrySpawn(img);
-}
-
-    void TrySpawn(ARTrackedImage img)
     {
-        if (spawned.TryGetValue(img.trackableId, out var pet))
+        foreach (var img in e.added)
         {
-            pet.SetActive(img.trackingState == TrackingState.Tracking);
-            return;
+            Debug.Log("FOUND: " + img.referenceImage.name);
+            string id = img.referenceImage.name.Split('_')[0];
+            var prefab = pets.Find(p => p.name == id);
+            if (prefab == null)
+            {
+                Debug.Log("NO PREFAB NAMED " + id);
+                continue;
+            }
+            spawned[img.trackableId] = Instantiate(prefab, img.transform);
         }
-        string name = img.referenceImage.name;
-        if (string.IsNullOrEmpty(name)) return; // wait for the name
 
-        Debug.Log("FOUND: " + name);
-        string id = name.Split('_')[0];
-        var prefab = pets.Find(p => p.name == id);
-        if (prefab == null) { Debug.Log("NO PREFAB NAMED " + id); return; }
-        spawned[img.trackableId] = Instantiate(prefab, img.transform);
+        foreach (var img in e.updated)
+        {
+            if (spawned.TryGetValue(img.trackableId, out var pet))
+                pet.SetActive(img.trackingState == TrackingState.Tracking);
+        }
     }
 }

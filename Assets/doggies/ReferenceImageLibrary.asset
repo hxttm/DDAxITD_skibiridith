@@ -26,7 +26,7 @@ MonoBehaviour:
     m_Size: {x: 0.7, y: 0.7}
     m_SpecifySize: 1
     m_Name: Bao
-    m_Texture: {fileID: 2800000, guid: e24b63a48c5a28e4ab5422735cdd83e4, type: 3}
+    m_Texture: {fileID: 0}
   - m_SerializedGuid:
       m_GuidLow: 5380474508813965829
       m_GuidHigh: 5425103650047670419
@@ -36,7 +36,7 @@ MonoBehaviour:
     m_Size: {x: 0.7, y: 0.7}
     m_SpecifySize: 1
     m_Name: Biscuit
-    m_Texture: {fileID: 2800000, guid: 5c71e10790389e1478da9b60df5f090c, type: 3}
+    m_Texture: {fileID: 0}
   - m_SerializedGuid:
       m_GuidLow: 5417588756731382464
       m_GuidHigh: 8567871132468253609
@@ -46,7 +46,7 @@ MonoBehaviour:
     m_Size: {x: 0.7, y: 0.7}
     m_SpecifySize: 1
     m_Name: Lucky
-    m_Texture: {fileID: 2800000, guid: 91335b56112d8ba4d8a051bc57a62fa6, type: 3}
+    m_Texture: {fileID: 0}
   - m_SerializedGuid:
       m_GuidLow: 4729961349370587015
       m_GuidHigh: 354087941431444655
@@ -56,7 +56,7 @@ MonoBehaviour:
     m_Size: {x: 0.7, y: 0.7}
     m_SpecifySize: 1
     m_Name: Pico
-    m_Texture: {fileID: 2800000, guid: f2532546644151d4783347d4079f6966, type: 3}
+    m_Texture: {fileID: 0}
   - m_SerializedGuid:
       m_GuidLow: 5490355133117687317
       m_GuidHigh: 6171859831905737126
@@ -66,4 +66,4 @@ MonoBehaviour:
     m_Size: {x: 0.7, y: 0.7}
     m_SpecifySize: 1
     m_Name: Rex
-    m_Texture: {fileID: 2800000, guid: 1d0232889eca80a49a4898d373af4a4f, type: 3}
+    m_Texture: {fileID: 0}
