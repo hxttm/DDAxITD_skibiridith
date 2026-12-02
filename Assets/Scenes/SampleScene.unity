@@ -948,10 +948,19 @@ MonoBehaviour:
   manager: {fileID: 241832204}
   pets:
   - {fileID: 7105132547998492349, guid: 58ced539c013dab46a8a4af281cd1184, type: 3}
-  - {fileID: 6640879943920825627}
   - {fileID: 3925358294965130716, guid: 3568ea2e97a164d43a0c334ab62e8694, type: 3}
   - {fileID: 2966845795971187337, guid: 3e9ebf26f6c110142a94d7ad4f46b9f1, type: 3}
   - {fileID: 6544990386230654568, guid: cbd015c8392edc84097e8e4de87a9d0a, type: 3}
+  awareDistance: 1.2
+  markHeight: 0.56
+  wiggleSpeed: 12
+  wiggleAngle: 15
+  turnBackSpeed: 4
+  heartIcon: {fileID: 0}
+  heartPictureSize: 0.3
+  beatSpeed: 6
+  beatSize: 0.25
+  heartGap: 0
 --- !u!114 &241832204
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10209,11 +10218,6 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 2104689764460471845, guid: 8a742b1f1de070d48838439dc8819842, type: 3}
   m_PrefabInstance: {fileID: 5252721502714805630}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &6640879943920825627 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 4006126375951149910, guid: 57780f3400212ec4c9b794cd57a75a02, type: 3}
-  m_PrefabInstance: {fileID: 6992699049401779738}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &6992699049401779738
 PrefabInstance:
