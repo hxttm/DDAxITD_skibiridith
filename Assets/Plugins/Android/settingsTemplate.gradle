@@ -19,7 +19,7 @@ dependencyResolutionManagement {
 // Android Resolver Repos Start
         def unityProjectPath = $/file:///**DIR_UNITYPROJECT**/$.replace("\\", "/")
         maven {
-            url (unityProjectPath + "/Assets/GeneratedLocalRepo/Firebase/m2repository") // Assets/Firebase/Editor/AppDependencies.xml:21, Assets/Firebase/Editor/AuthDependencies.xml:19, Assets/Firebase/Editor/DatabaseDependencies.xml:21
+            url (unityProjectPath + "/Assets/GeneratedLocalRepo/Firebase/m2repository") // Assets/Firebase/Editor/AnalyticsDependencies.xml:17, Assets/Firebase/Editor/AppDependencies.xml:21, Assets/Firebase/Editor/AuthDependencies.xml:19, Assets/Firebase/Editor/DatabaseDependencies.xml:21
         }
         mavenLocal()
 // Android Resolver Repos End

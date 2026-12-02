@@ -8,6 +8,7 @@ dependencies {
 // Android Resolver Dependencies Start
     implementation 'com.google.android.gms:play-services-base:18.11.0' // Assets/Firebase/Editor/DatabaseDependencies.xml:16
     implementation 'com.google.firebase:firebase-analytics:24.0.0' // Assets/Firebase/Editor/DatabaseDependencies.xml:14
+    implementation 'com.google.firebase:firebase-analytics-unity:14.0.0' // Assets/Firebase/Editor/AnalyticsDependencies.xml:17
     implementation 'com.google.firebase:firebase-app-unity:14.0.0' // Assets/Firebase/Editor/AppDependencies.xml:21
     implementation 'com.google.firebase:firebase-auth:25.0.0' // Assets/Firebase/Editor/AuthDependencies.xml:12
     implementation 'com.google.firebase:firebase-auth-unity:14.0.0' // Assets/Firebase/Editor/AuthDependencies.xml:19
