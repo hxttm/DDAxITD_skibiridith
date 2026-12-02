@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UI;
 using Firebase;
@@ -19,7 +20,6 @@ public class AuthManager : MonoBehaviour
     [Header("Buttons & Feedback")]
     public Button loginButton;
     public Button signUpButton;
-    public Button guestButton;
     public TMP_Text statusText;
 
     public static event Action<FirebaseUser> OnUserAuthenticated;
@@ -32,7 +32,6 @@ public class AuthManager : MonoBehaviour
     {
         if (loginButton != null) loginButton.interactable = false;
         if (signUpButton != null) signUpButton.interactable = false;
-        if (guestButton != null) guestButton.interactable = false;
 
         SetStatus("Initializing Firebase...", false);
 
@@ -50,14 +49,25 @@ public class AuthManager : MonoBehaviour
 
             if (loginButton != null) loginButton.interactable = true;
             if (signUpButton != null) signUpButton.interactable = true;
-            if (guestButton != null) guestButton.interactable = true;
 
             SetStatus("Enter your email and password to continue.", false);
 
-            // Auto-continue if already signed in from a previous session
+            // Verify cached user actually exists in this Firebase project before welcoming back
             if (auth.CurrentUser != null)
             {
-                HandleAuthSuccess(auth.CurrentUser, "Welcome back!");
+                FirebaseUser cachedUser = auth.CurrentUser;
+                cachedUser.ReloadAsync().ContinueWithOnMainThread(reloadTask =>
+                {
+                    if (reloadTask.IsFaulted || reloadTask.IsCanceled || auth.CurrentUser == null)
+                    {
+                        auth.SignOut();
+                        SetStatus("Enter your email and password to continue.", false);
+                    }
+                    else
+                    {
+                        HandleAuthSuccess(auth.CurrentUser, "Welcome back!");
+                    }
+                });
             }
         });
     }
@@ -81,7 +91,7 @@ public class AuthManager : MonoBehaviour
 
                 if (task.IsFaulted)
                 {
-                    SetStatus(GetFriendlyAuthError(task.Exception), true);
+                    SetStatus(GetFriendlyAuthError(task.Exception, isSignUp: true), true);
                     Debug.LogError($"SignUp failed: {task.Exception}");
                     return;
                 }
@@ -109,34 +119,12 @@ public class AuthManager : MonoBehaviour
 
                 if (task.IsFaulted)
                 {
-                    SetStatus(GetFriendlyAuthError(task.Exception), true);
+                    SetStatus(GetFriendlyAuthError(task.Exception, isSignUp: false), true);
                     Debug.LogError($"LogIn failed: {task.Exception}");
                     return;
                 }
 
                 HandleAuthSuccess(task.Result.User, "Logged in successfully!");
-            });
-    }
-
-    public void ContinueAsGuest()
-    {
-        if (!isFirebaseReady || isBusy) return;
-
-        SetBusy(true, "Signing in as guest...");
-
-        auth.SignInAnonymouslyAsync()
-            .ContinueWithOnMainThread(task =>
-            {
-                SetBusy(false, "");
-
-                if (task.IsCanceled || task.IsFaulted)
-                {
-                    SetStatus("Could not start guest session.", true);
-                    Debug.LogError($"Anonymous sign-in failed: {task.Exception}");
-                    return;
-                }
-
-                HandleAuthSuccess(task.Result.User, "Signed in as guest.");
             });
     }
 
@@ -178,9 +166,9 @@ public class AuthManager : MonoBehaviour
             return false;
         }
 
-        if (string.IsNullOrEmpty(password) || password.Length < 6)
+        if (string.IsNullOrEmpty(password) || password.Length < 5 || !Regex.IsMatch(password, @"\d"))
         {
-            SetStatus("Password must be at least 6 characters.", true);
+            SetStatus("Password must be at least 5 characters including numbers.", true);
             return false;
         }
 
@@ -190,7 +178,7 @@ public class AuthManager : MonoBehaviour
     private void HandleAuthSuccess(FirebaseUser user, string message)
     {
         SetStatus(message, false);
-        Debug.Log($"Authenticated User UID: {user.UserId} | Email: {user.Email ?? "Guest"}");
+        Debug.Log($"Authenticated User UID: {user.UserId} | Email: {user.Email}");
 
         if (authPanel != null) authPanel.SetActive(false);
         if (mainAppPanel != null) mainAppPanel.SetActive(true);
@@ -205,7 +193,6 @@ public class AuthManager : MonoBehaviour
 
         if (loginButton != null) loginButton.interactable = enableButtons;
         if (signUpButton != null) signUpButton.interactable = enableButtons;
-        if (guestButton != null) guestButton.interactable = enableButtons;
 
         if (!string.IsNullOrEmpty(message))
         {
@@ -220,7 +207,7 @@ public class AuthManager : MonoBehaviour
         statusText.color = isError ? new Color(0.95f, 0.3f, 0.3f) : new Color(0.85f, 0.95f, 0.85f);
     }
 
-    private string GetFriendlyAuthError(AggregateException exception)
+    private string GetFriendlyAuthError(AggregateException exception, bool isSignUp)
     {
         if (exception == null) return "Authentication failed.";
 
@@ -231,15 +218,18 @@ public class AuthManager : MonoBehaviour
                 switch ((AuthError)fbEx.ErrorCode)
                 {
                     case AuthError.EmailAlreadyInUse:
-                        return "That email is already registered. Try logging in instead.";
+                        return "You are already registered. Press Log In instead.";
+                    case AuthError.UserNotFound:
+                        return "You are not registered yet. Press Sign Up instead.";
+                    case AuthError.WrongPassword:
+                    case AuthError.InvalidCredential:
+                        return isSignUp
+                            ? "Could not create account. Check your email and password."
+                            : "Incorrect email or password (or account not registered). Press Sign Up if new.";
                     case AuthError.InvalidEmail:
                         return "Invalid email format.";
                     case AuthError.WeakPassword:
-                        return "Password is too weak (use at least 6 characters).";
-                    case AuthError.WrongPassword:
-                    case AuthError.UserNotFound:
-                    case AuthError.InvalidCredential:
-                        return "Incorrect email or password.";
+                        return "Password must be at least 5 characters including numbers (and at least 6 for Firebase).";
                     case AuthError.NetworkRequestFailed:
                         return "Network error. Check your internet connection.";
                 }

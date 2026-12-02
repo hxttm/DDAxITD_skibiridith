@@ -1,21 +1,22 @@
 {
   "project_info": {
-    "project_number": "851321379636",
-    "project_id": "im-dda-edith",
-    "storage_bucket": "im-dda-edith.firebasestorage.app"
+    "project_number": "856553183353",
+    "firebase_url": "https://skibiridithdda-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "skibiridithdda",
+    "storage_bucket": "skibiridithdda.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:851321379636:android:89475794f394ea8872e361",
+        "mobilesdk_app_id": "1:856553183353:android:d8297e9560d4d669239ca8",
         "android_client_info": {
-          "package_name": "sg.edu.np.edith.dda"
+          "package_name": "com.unity.template.ar_mobile"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAGvAOhLQgeUsxWXSbQ2JljqZPNC29NqD0"
+          "current_key": "AIzaSyArHVTUd7B74oRlhqhwdLO0tfGoTI-_6rY"
         }
       ],
       "services": {
