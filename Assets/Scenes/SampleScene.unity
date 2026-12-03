@@ -1088,21 +1088,21 @@ MonoBehaviour:
     endState: AngryEnd
     loopSeconds: 1.5
     loopCount: 0
-    sound: {fileID: 0}
+    sound: {fileID: 8300000, guid: ffa40622431914448bd559705e6354b5, type: 3}
   swipe:
     startState: 
     loopState: WigglingTail
     endState: 
     loopSeconds: 4
     loopCount: 4
-    sound: {fileID: 0}
+    sound: {fileID: 8300000, guid: 53197d5d00ab04349bebb0a4e4471966, type: 3}
   hold:
     startState: SittingStart
     loopState: SittingCycle
     endState: SittingEnd
     loopSeconds: 0
     loopCount: 0
-    sound: {fileID: 0}
+    sound: {fileID: 8300000, guid: c7817fdfb7092af479a16fbcc622c8b0, type: 3}
   blendTime: 0.15
   volume: 1
   randomPitch: 1
@@ -9611,7 +9611,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &2099970466
 MonoBehaviour:
   m_ObjectHideFlags: 0
