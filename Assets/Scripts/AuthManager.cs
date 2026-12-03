@@ -50,7 +50,7 @@ public class AuthManager : MonoBehaviour
             if (loginButton != null) loginButton.interactable = true;
             if (signUpButton != null) signUpButton.interactable = true;
 
-            SetStatus("Enter your email and password to continue.", false);
+            SetStatus("Already have an account? Log in. New here? Sign up to get started.", false);
 
             // Verify cached user actually exists in this Firebase project before welcoming back
             if (auth.CurrentUser != null)
@@ -166,9 +166,9 @@ public class AuthManager : MonoBehaviour
             return false;
         }
 
-        if (string.IsNullOrEmpty(password) || password.Length < 5 || !Regex.IsMatch(password, @"\d"))
+        if (string.IsNullOrEmpty(password) || password.Length < 6 || !Regex.IsMatch(password, @"\d"))
         {
-            SetStatus("Password must be at least 5 characters including numbers.", true);
+            SetStatus("Password must be at least 6 characters including numbers.", true);
             return false;
         }
 
@@ -229,7 +229,7 @@ public class AuthManager : MonoBehaviour
                     case AuthError.InvalidEmail:
                         return "Invalid email format.";
                     case AuthError.WeakPassword:
-                        return "Password must be at least 5 characters including numbers (and at least 6 for Firebase).";
+                        return "Password must be at least 6 characters including numbers.";
                     case AuthError.NetworkRequestFailed:
                         return "Network error. Check your internet connection.";
                 }
