@@ -7793,8 +7793,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 15
-  m_fontSizeBase: 15
+  m_fontSize: 10
+  m_fontSizeBase: 10
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -7875,6 +7875,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1635235753}
   - component: {fileID: 1635235752}
+  - component: {fileID: 1635235754}
   m_Layer: 0
   m_Name: FirebaseManager
   m_TagString: Untagged
@@ -7916,6 +7917,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1635235754
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1635235751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2db4b36252596dc49a11a6996d543742, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DatabaseManager
+  databaseUrl: https://skibiridithdda-default-rtdb.asia-southeast1.firebasedatabase.app
 --- !u!1 &1696435388
 GameObject:
   m_ObjectHideFlags: 0

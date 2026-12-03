@@ -50,9 +50,8 @@ public class AuthManager : MonoBehaviour
             if (loginButton != null) loginButton.interactable = true;
             if (signUpButton != null) signUpButton.interactable = true;
 
-            SetStatus("Already have an account? Log in. New here? Sign up to get started.", false);
+            SetStatus("Already have an account? Log in.\nNew here? Sign up.", false);
 
-            // Verify cached user actually exists in this Firebase project before welcoming back
             if (auth.CurrentUser != null)
             {
                 FirebaseUser cachedUser = auth.CurrentUser;
@@ -61,7 +60,7 @@ public class AuthManager : MonoBehaviour
                     if (reloadTask.IsFaulted || reloadTask.IsCanceled || auth.CurrentUser == null)
                     {
                         auth.SignOut();
-                        SetStatus("Enter your email and password to continue.", false);
+                        SetStatus("Already have an account? Log in.\nNew here? Sign up.", false);
                     }
                     else
                     {
@@ -139,7 +138,7 @@ public class AuthManager : MonoBehaviour
         if (authPanel != null) authPanel.SetActive(true);
         if (passwordInput != null) passwordInput.text = "";
 
-        SetStatus("Signed out. Please log in or sign up.", false);
+        SetStatus("Already have an account? Log in.\nNew here? Sign up.", false);
     }
 
     public string GetCurrentUserId()
