@@ -40,7 +40,7 @@ public class PetInteractions : MonoBehaviour
     public Camera arCamera;
 
     [Header("Dog names (spawned objects must start with one of these)")]
-    public string[] dogNames = { "Bao", "Biscuit", "Lucky", "Pico", "Rex" };
+    public string[] dogNames = { "Bao", "Lucky", "Pico", "Rex" };
 
     [Header("Animations (state names exactly as in the Animator window)")]
     public string idleState = "Breathing";
