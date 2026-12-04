@@ -91,7 +91,7 @@ public class AuthManager : MonoBehaviour
                 if (task.IsFaulted)
                 {
                     SetStatus(GetFriendlyAuthError(task.Exception, isSignUp: true), true);
-                    Debug.LogError($"SignUp failed: {task.Exception}");
+                    Debug.LogWarning($"SignUp failed: {task.Exception}");
                     return;
                 }
 
@@ -119,7 +119,7 @@ public class AuthManager : MonoBehaviour
                 if (task.IsFaulted)
                 {
                     SetStatus(GetFriendlyAuthError(task.Exception, isSignUp: false), true);
-                    Debug.LogError($"LogIn failed: {task.Exception}");
+                    Debug.LogWarning($"LogIn failed: {task.Exception}");
                     return;
                 }
 
@@ -208,7 +208,12 @@ public class AuthManager : MonoBehaviour
 
     private string GetFriendlyAuthError(AggregateException exception, bool isSignUp)
     {
-        if (exception == null) return "Authentication failed.";
+        if (exception == null)
+        {
+            return isSignUp
+                ? "Could not create account. Please try again."
+                : "You are a new user, sign up instead!";
+        }
 
         foreach (var inner in exception.Flatten().InnerExceptions)
         {
@@ -219,12 +224,12 @@ public class AuthManager : MonoBehaviour
                     case AuthError.EmailAlreadyInUse:
                         return "You are already registered. Press Log In instead.";
                     case AuthError.UserNotFound:
-                        return "You are not registered yet. Press Sign Up instead.";
-                    case AuthError.WrongPassword:
                     case AuthError.InvalidCredential:
                         return isSignUp
                             ? "Could not create account. Check your email and password."
-                            : "Incorrect email or password (or account not registered). Press Sign Up if new.";
+                            : "You are a new user, sign up instead!";
+                    case AuthError.WrongPassword:
+                        return "Incorrect password. Try again or press Sign Up if new.";
                     case AuthError.InvalidEmail:
                         return "Invalid email format.";
                     case AuthError.WeakPassword:
@@ -235,6 +240,8 @@ public class AuthManager : MonoBehaviour
             }
         }
 
-        return "Authentication failed. Please check your details and try again.";
+        return isSignUp
+            ? "Could not create account. Please check your details and try again."
+            : "You are a new user, sign up instead!";
     }
 }
