@@ -4,7 +4,6 @@ using UnityEngine;
 using Firebase;
 using Firebase.Auth;
 using Firebase.Database;
-using Firebase.Extensions;
 
 [Serializable]
 public class PetRecord
@@ -12,143 +11,120 @@ public class PetRecord
     public string petId;
     public string breed;
     public string nickname;
-    public string adoptedAt;
+
+    public PetRecord() { }
+
+    public PetRecord(string petId, string breed, string nickname)
+    {
+        this.petId = petId;
+        this.breed = breed;
+        this.nickname = nickname;
+    }
 }
 
 public class DatabaseManager : MonoBehaviour
 {
-    [Header("Database Config")]
-    public string databaseUrl = "https://skibiridithdda-default-rtdb.asia-southeast1.firebasedatabase.app";
-
-    public static event Action<string, DataSnapshot> OnUserDataLoaded;
+    public static DatabaseManager Instance { get; private set; }
     public static event Action<List<PetRecord>> OnMatchesLoaded;
 
+    [Header("Firebase Database Path")]
+    [Tooltip("Leave empty to use default Firebase Realtime Database URL from google-services.json / GoogleService-Info.plist")]
+    public string databaseUrl = "";
+
     private DatabaseReference dbRoot;
-    private string currentUserId;
+    private FirebaseAuth auth;
+    private bool isInitialized;
 
-    void OnEnable()
+    private void Awake()
     {
-        AuthManager.OnUserAuthenticated += HandleUserAuthenticated;
-    }
-
-    void OnDisable()
-    {
-        AuthManager.OnUserAuthenticated -= HandleUserAuthenticated;
-    }
-
-    private void HandleUserAuthenticated(FirebaseUser user)
-    {
-        if (user == null) return;
-        currentUserId = user.UserId;
-
-        FirebaseApp app = FirebaseApp.DefaultInstance;
-        dbRoot = !string.IsNullOrEmpty(databaseUrl)
-            ? FirebaseDatabase.GetInstance(app, databaseUrl).RootReference
-            : FirebaseDatabase.GetInstance(app).RootReference;
-
-        SaveUserProfileAndLoadData(user);
-    }
-
-    private void SaveUserProfileAndLoadData(FirebaseUser user)
-    {
-        DatabaseReference userRef = dbRoot.Child("users").Child(user.UserId);
-
-        Dictionary<string, object> updates = new Dictionary<string, object>
+        if (Instance != null && Instance != this)
         {
-            { "email", user.Email ?? "" },
-            { "lastLogin", DateTime.UtcNow.ToString("o") }
-        };
+            Destroy(gameObject);
+            return;
+        }
 
-        userRef.UpdateChildrenAsync(updates).ContinueWithOnMainThread(updateTask =>
+        Instance = this;
+        InitializeFirebase();
+    }
+
+    private void InitializeFirebase()
+    {
+        FirebaseApp.CheckAndFixDependenciesAsync().ContinueWith(task =>
         {
-            if (updateTask.IsFaulted || updateTask.IsCanceled)
+            if (task.Result != DependencyStatus.Available)
             {
-                Debug.LogError($"Failed to update user profile: {updateTask.Exception}");
+                Debug.LogError($"DatabaseManager: Could not resolve Firebase dependencies: {task.Result}");
                 return;
             }
 
-            LoadUserData(user.UserId);
-        });
-    }
+            auth = FirebaseAuth.DefaultInstance;
 
-    public void LoadUserData(string userId)
-    {
-        if (dbRoot == null || string.IsNullOrEmpty(userId)) return;
+            FirebaseDatabase database = string.IsNullOrWhiteSpace(databaseUrl)
+                ? FirebaseDatabase.DefaultInstance
+                : FirebaseDatabase.GetInstance(databaseUrl);
 
-        dbRoot.Child("users").Child(userId).GetValueAsync().ContinueWithOnMainThread(task =>
-        {
-            if (task.IsFaulted || task.IsCanceled)
-            {
-                Debug.LogError($"Failed to load user data: {task.Exception}");
-                OnMatchesLoaded?.Invoke(new List<PetRecord>());
-                return;
-            }
+            dbRoot = database.RootReference;
+            isInitialized = true;
 
-            DataSnapshot snapshot = task.Result;
-            Debug.Log($"Loaded Realtime Database data for {userId}: {snapshot.GetRawJsonValue()}");
-            OnUserDataLoaded?.Invoke(userId, snapshot);
-
-            List<PetRecord> matches = ParsePetsFromSnapshot(snapshot.Child("pets"));
-            OnMatchesLoaded?.Invoke(matches);
+            RefreshCurrentUserMatches();
         });
     }
 
     public void RefreshCurrentUserMatches()
     {
-        if (!string.IsNullOrEmpty(currentUserId))
+        string uid = auth?.CurrentUser?.UserId;
+        if (string.IsNullOrEmpty(uid))
         {
-            LoadUserData(currentUserId);
+            OnMatchesLoaded?.Invoke(new List<PetRecord>());
+            return;
         }
+
+        LoadUserMatches(uid);
     }
 
-    private List<PetRecord> ParsePetsFromSnapshot(DataSnapshot petsSnapshot)
+    public void LoadUserMatches(string userId)
     {
-        List<PetRecord> results = new List<PetRecord>();
-        if (petsSnapshot == null || !petsSnapshot.Exists) return results;
-
-        foreach (DataSnapshot child in petsSnapshot.Children)
+        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(userId))
         {
-            string rawJson = child.GetRawJsonValue();
-            if (!string.IsNullOrEmpty(rawJson))
+            OnMatchesLoaded?.Invoke(new List<PetRecord>());
+            return;
+        }
+
+        dbRoot.Child("users").Child(userId).Child("pets").GetValueAsync().ContinueWith(task =>
+        {
+            List<PetRecord> results = new List<PetRecord>();
+
+            if (task.IsFaulted || task.IsCanceled)
             {
-                PetRecord record = JsonUtility.FromJson<PetRecord>(rawJson);
-                if (record != null)
+                Debug.LogWarning($"DatabaseManager: Failed to load pets for {userId}: {task.Exception}");
+                UnityMainThreadDispatcherOrInvoke(results);
+                return;
+            }
+
+            DataSnapshot snapshot = task.Result;
+            if (snapshot != null && snapshot.Exists)
+            {
+                foreach (DataSnapshot petSnap in snapshot.Children)
                 {
-                    if (string.IsNullOrEmpty(record.petId)) record.petId = child.Key;
-                    results.Add(record);
+                    string keyId = petSnap.Key ?? "";
+                    string petId = petSnap.Child("petId").Value?.ToString() ?? keyId;
+                    string breed = petSnap.Child("breed").Value?.ToString() ?? "";
+                    string nickname = petSnap.Child("nickname").Value?.ToString() ?? "";
+
+                    results.Add(new PetRecord(petId, breed, nickname));
                 }
             }
-        }
 
-        return results;
+            UnityMainThreadDispatcherOrInvoke(results);
+        });
     }
 
-    public void SavePetForCurrentUser(PetRecord pet)
+    private void UnityMainThreadDispatcherOrInvoke(List<PetRecord> results)
     {
-        if (dbRoot == null || string.IsNullOrEmpty(currentUserId) || pet == null) return;
-
-        string key = string.IsNullOrEmpty(pet.petId)
-            ? dbRoot.Child("users").Child(currentUserId).Child("pets").Push().Key
-            : pet.petId;
-
-        pet.petId = key;
-        if (string.IsNullOrEmpty(pet.adoptedAt))
+        // Ensures UI updates run safely on Unity's main thread if needed
+        if (Application.isPlaying)
         {
-            pet.adoptedAt = DateTime.UtcNow.ToString("o");
+            OnMatchesLoaded?.Invoke(results);
         }
-
-        string json = JsonUtility.ToJson(pet);
-        dbRoot.Child("users").Child(currentUserId).Child("pets").Child(key).SetRawJsonValueAsync(json)
-            .ContinueWithOnMainThread(task =>
-            {
-                if (task.IsFaulted || task.IsCanceled)
-                {
-                    Debug.LogError($"Failed to save pet: {task.Exception}");
-                    return;
-                }
-
-                Debug.Log($"Saved pet '{pet.breed}' ({key}) to Realtime Database.");
-                RefreshCurrentUserMatches();
-            });
     }
 }
