@@ -13,6 +13,8 @@ using UnityEngine.InputSystem;
 //   Swipe on a dog     -> Wag     (WigglingTail for a moment)                        + swipe sound
 //   Press and hold dog -> Sit     (SittingStart -> SittingCycle while held -> SittingEnd on release) + hold sound
 // Afterwards the dog goes back to the Idle state (Breathing).
+// Also works on the Life size dog (LifeSizeViewer) and can be triggered by UI buttons (PupButtons).
+// Needs PetUtils.cs in the project.
 //
 // State names must match the boxes in the dog's Animator window exactly.
 // Leave Start or End empty if an action doesn't have that part.
@@ -130,6 +132,11 @@ public class PetInteractions : MonoBehaviour
                     dogs.Add(child);
             }
         }
+
+        // the Life size dog (LifeSizeViewer)
+        PetUtils.ExtraDogs.RemoveAll(d => d == null);
+        foreach (var d in PetUtils.ExtraDogs)
+            if (d.gameObject.activeInHierarchy && !dogs.Contains(d)) dogs.Add(d);
     }
 
     bool IsDog(Transform t)
@@ -273,8 +280,12 @@ public class PetInteractions : MonoBehaviour
 
     // ------------------------------------------------------------ animation + sound
 
-    void StartGesture(Transform dog, GestureAnimation g, bool untilReleased)
+    // Fired whenever the PLAYER plays with a dog (gesture or button). AppFlow uses it for "Pup friends".
+    public static event System.Action<Transform> DogInteracted;
+
+    void StartGesture(Transform dog, GestureAnimation g, bool untilReleased, bool byPlayer = true)
     {
+        if (byPlayer) DogInteracted?.Invoke(dog);
         PlaySound(g.sound);
 
         Animator anim = dog.GetComponentInChildren<Animator>();
@@ -289,6 +300,28 @@ public class PetInteractions : MonoBehaviour
         released.Remove(anim);
 
         running[anim] = StartCoroutine(PlayGesture(anim, dog.name, g, untilReleased));
+    }
+
+    // ------------------------------------------------------------ called by buttons and other scripts
+    // (PupButtons and DogPlaytime use these)
+
+    // byPlayer = false when the game does it by itself (e.g. two dogs playing), so it doesn't count as a pup friend.
+    public void PlayTap(Transform dog, bool byPlayer = true)   { if (dog != null) StartGesture(dog, tap, false, byPlayer); }
+    public void PlaySwipe(Transform dog, bool byPlayer = true) { if (dog != null) StartGesture(dog, swipe, false, byPlayer); }
+
+    public void PlaySit(Transform dog, float seconds, bool byPlayer = true)
+    {
+        if (dog == null) return;
+        StartGesture(dog, hold, true, byPlayer);
+        StartCoroutine(ReleaseAfter(dog, seconds));
+    }
+
+    IEnumerator ReleaseAfter(Transform dog, float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        if (dog == null) yield break;
+        Animator a = dog.GetComponentInChildren<Animator>();
+        if (a != null && running.ContainsKey(a)) released.Add(a);
     }
 
     IEnumerator PlayGesture(Animator anim, string dogName, GestureAnimation g, bool untilReleased)

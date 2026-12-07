@@ -65,6 +65,20 @@ public class DogAboutCardPopup : MonoBehaviour
 
     private Sprite FindCardForCurrentDog()
     {
+        // The pup closest to the middle of the screen (PetSpawner puts pups on the cards, not under "Pets").
+        PupButtons pupButtons = FindAnyObjectByType<PupButtons>();
+        Transform focus = pupButtons != null ? pupButtons.FocusDog() : null;
+        if (focus != null)
+        {
+            string focusName = focus.name.Trim().ToLowerInvariant();
+            foreach (Sprite s in cardSprites)
+            {
+                if (s == null) continue;
+                string spriteName = s.name.Trim().ToLowerInvariant();
+                if (focusName.Contains(spriteName) || spriteName.Contains(focusName)) return s;
+            }
+        }
+
         if (petsParent == null) return cardSprites.Count > 0 ? cardSprites[0] : null;
 
         for (int i = 0; i < petsParent.childCount; i++)

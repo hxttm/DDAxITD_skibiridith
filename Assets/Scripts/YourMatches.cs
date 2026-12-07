@@ -22,8 +22,8 @@ public class YourMatches : MonoBehaviour
 
     [Header("Match Counter UI")]
     [SerializeField] private TMP_Text matchCountText;
-    [SerializeField] private string matchCountFormat = "Number of matches: {0}/{1}";
-    [SerializeField] private int maxMatches = 5;
+    [SerializeField] private string matchCountFormat = "Pups you've met: {0}/{1}";
+    [SerializeField] private int maxMatches = 4;
 
     [Header("Existing Card Slots")]
     [SerializeField] private Transform cardsParent; // Parent containing existing card objects (each with TMP_Text + Image)
@@ -33,6 +33,10 @@ public class YourMatches : MonoBehaviour
     [SerializeField] private List<DogMatchArt> dogArtList = new List<DogMatchArt>();
 
     private List<PetRecord> currentPetList = new List<PetRecord>();
+
+    // Used by AppFlow to put Adopt buttons on the cards.
+    public Transform cardsParentTransform => cardsParent;
+    public IReadOnlyList<PetRecord> CurrentPets => currentPetList;
 
     private void Awake()
     {
