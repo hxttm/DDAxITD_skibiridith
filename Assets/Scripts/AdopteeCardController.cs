@@ -4,6 +4,7 @@ using UnityEngine.UI;
 using TMPro;
 using Firebase.Auth;
 using Firebase.Database;
+using Firebase.Extensions;
 
 public class AdopteeCardController : MonoBehaviour
 {
@@ -112,7 +113,8 @@ public class AdopteeCardController : MonoBehaviour
         PetRecord record = new PetRecord(petId, breed, petName);
         string json = JsonUtility.ToJson(record);
 
-        petRef.SetRawJsonValueAsync(json).ContinueWith(task =>
+        // ContinueWithOnMainThread: StartCoroutine only works on Unity's main thread
+        petRef.SetRawJsonValueAsync(json).ContinueWithOnMainThread(task =>
         {
             bool success = !task.IsFaulted && !task.IsCanceled;
             if (!success)

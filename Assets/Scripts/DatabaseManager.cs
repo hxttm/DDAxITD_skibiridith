@@ -4,6 +4,7 @@ using UnityEngine;
 using Firebase;
 using Firebase.Auth;
 using Firebase.Database;
+using Firebase.Extensions;
 
 [Serializable]
 public class PetRecord
@@ -80,7 +81,8 @@ public class DatabaseManager : MonoBehaviour
 
     private void InitializeFirebase()
     {
-        FirebaseApp.CheckAndFixDependenciesAsync().ContinueWith(task =>
+        // Shared with AuthManager so Firebase is only checked once, and the result comes back on Unity's main thread
+        FirebaseInit.CheckDependencies().ContinueWithOnMainThread(task =>
         {
             if (task.Result != DependencyStatus.Available)
             {
@@ -147,7 +149,7 @@ public class DatabaseManager : MonoBehaviour
             { "temperament", cleanTemperament }
         };
 
-        petRef.SetValueAsync(petData).ContinueWith(task =>
+        petRef.SetValueAsync(petData).ContinueWithOnMainThread(task =>
         {
             if (task.IsFaulted || task.IsCanceled)
             {
@@ -169,7 +171,7 @@ public class DatabaseManager : MonoBehaviour
         }
 
         DatabaseReference userRef = dbRoot.Child("users").Child(userId);
-        userRef.Child("pets").GetValueAsync().ContinueWith(task =>
+        userRef.Child("pets").GetValueAsync().ContinueWithOnMainThread(task =>
         {
             List<PetRecord> results = new List<PetRecord>();
 

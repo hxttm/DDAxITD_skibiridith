@@ -35,7 +35,7 @@ public class AuthManager : MonoBehaviour
 
         SetStatus("Initializing Firebase...", false);
 
-        FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(task =>
+        FirebaseInit.CheckDependencies().ContinueWithOnMainThread(task =>
         {
             if (task.Result != DependencyStatus.Available)
             {

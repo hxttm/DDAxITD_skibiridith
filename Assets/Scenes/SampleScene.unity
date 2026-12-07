@@ -332,7 +332,6 @@ GameObject:
   - component: {fileID: 50978654}
   - component: {fileID: 50978657}
   - component: {fileID: 50978656}
-  - component: {fileID: 50978655}
   m_Layer: 5
   m_Name: tut 3
   m_TagString: Untagged
@@ -360,25 +359,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &50978655
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 50978653}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8a758d6e4336cb9499df276133b34b3b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::YourMatchesData
-  databaseManager: {fileID: 1635235754}
-  noMatchesCard: {fileID: 0}
-  yayMatchesCard: {fileID: 0}
-  matchesContainer: {fileID: 0}
-  matchImagePrefab: {fileID: 0}
-  fallbackDogSprite: {fileID: 0}
-  dogSprites: []
 --- !u!114 &50978656
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -584,7 +564,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &84074991
 Transform:
   m_ObjectHideFlags: 0
@@ -8344,6 +8324,97 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1309057132}
   m_CullTransparentMesh: 1
+--- !u!1 &1310131142
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1310131143}
+  - component: {fileID: 1310131144}
+  m_Layer: 0
+  m_Name: full
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1310131143
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1310131142}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 322, y: 270, z: 0}
+  m_LocalScale: {x: 12.755794, y: 12.755794, z: 12.755794}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2055567082}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!212 &1310131144
+SpriteRenderer:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1310131142}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_Sprite: {fileID: 21300000, guid: fb07bf0c56a8e2849a19066db839b964, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_FlipX: 0
+  m_FlipY: 0
+  m_DrawMode: 0
+  m_Size: {x: 9.12, y: 8.5}
+  m_AdaptiveModeThreshold: 0.5
+  m_SpriteTileMode: 0
+  m_WasSpriteAssigned: 1
+  m_SpriteSortPoint: 0
 --- !u!1 &1323550131
 GameObject:
   m_ObjectHideFlags: 0
@@ -9096,7 +9167,7 @@ Transform:
   m_GameObject: {fileID: 1381308382}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 322.00006, y: -30.000017, z: 0}
+  m_LocalPosition: {x: 322, y: -30.000017, z: 0}
   m_LocalScale: {x: 15.765802, y: 15.763279, z: 15.763279}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -10239,7 +10310,7 @@ Transform:
   m_GameObject: {fileID: 1546419258}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 322.00006, y: 69.999985, z: 0}
+  m_LocalPosition: {x: 322, y: 69.999985, z: 0}
   m_LocalScale: {x: 15.765802, y: 15.763279, z: 15.763279}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -10315,7 +10386,6 @@ GameObject:
   - component: {fileID: 1556061241}
   - component: {fileID: 1556061244}
   - component: {fileID: 1556061243}
-  - component: {fileID: 1556061242}
   m_Layer: 5
   m_Name: tut 1
   m_TagString: Untagged
@@ -10343,25 +10413,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1556061242
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1556061240}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8a758d6e4336cb9499df276133b34b3b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::YourMatchesData
-  databaseManager: {fileID: 1635235754}
-  noMatchesCard: {fileID: 0}
-  yayMatchesCard: {fileID: 0}
-  matchesContainer: {fileID: 0}
-  matchImagePrefab: {fileID: 0}
-  fallbackDogSprite: {fileID: 0}
-  dogSprites: []
 --- !u!114 &1556061243
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10689,7 +10740,7 @@ GameObject:
   - component: {fileID: 1679808659}
   - component: {fileID: 1679808660}
   m_Layer: 0
-  m_Name: Screenshot 2026-12-07 122005
+  m_Name: sit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -10780,7 +10831,6 @@ GameObject:
   - component: {fileID: 1692507893}
   - component: {fileID: 1692507896}
   - component: {fileID: 1692507895}
-  - component: {fileID: 1692507894}
   m_Layer: 5
   m_Name: tut 2
   m_TagString: Untagged
@@ -10808,25 +10858,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1692507894
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1692507892}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8a758d6e4336cb9499df276133b34b3b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::YourMatchesData
-  databaseManager: {fileID: 1635235754}
-  noMatchesCard: {fileID: 0}
-  yayMatchesCard: {fileID: 0}
-  matchesContainer: {fileID: 0}
-  matchImagePrefab: {fileID: 0}
-  fallbackDogSprite: {fileID: 0}
-  dogSprites: []
 --- !u!114 &1692507895
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12887,6 +12918,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1310131143}
   - {fileID: 1679808659}
   - {fileID: 1546419259}
   - {fileID: 1381308383}
