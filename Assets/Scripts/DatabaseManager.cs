@@ -114,6 +114,51 @@ public class DatabaseManager : MonoBehaviour
         LoadUserMatches(uid);
     }
 
+    public void RecordSeenPuppy(string trackedKey, string breed = "", string nickname = "",
+        string status = "Fully Vaccinated", string birthday = "N/A", string temperament = "Friendly")
+    {
+        string uid = auth?.CurrentUser?.UserId;
+        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid))
+        {
+            Debug.LogWarning("DatabaseManager: Cannot record puppy—Firebase not ready or user not signed in.");
+            return;
+        }
+
+        string cleanKey = (trackedKey ?? "").Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(cleanKey)) return;
+
+        string cleanStatus = string.IsNullOrWhiteSpace(status) ? "Fully Vaccinated" : status;
+        string cleanBirthday = string.IsNullOrWhiteSpace(birthday) ? "N/A" : birthday;
+        string cleanTemperament = string.IsNullOrWhiteSpace(temperament) ? "Friendly" : temperament;
+        string cleanNickname = string.IsNullOrWhiteSpace(nickname)
+            ? char.ToUpperInvariant(cleanKey[0]) + cleanKey.Substring(1)
+            : nickname;
+
+        DatabaseReference userRef = dbRoot.Child("users").Child(uid);
+        DatabaseReference petRef = userRef.Child("pets").Child(cleanKey);
+
+        Dictionary<string, object> petData = new Dictionary<string, object>
+        {
+            { "petId", cleanKey },
+            { "breed", breed ?? "" },
+            { "nickname", cleanNickname },
+            { "status", cleanStatus },
+            { "birthday", cleanBirthday },
+            { "temperament", cleanTemperament }
+        };
+
+        petRef.SetValueAsync(petData).ContinueWith(task =>
+        {
+            if (task.IsFaulted || task.IsCanceled)
+            {
+                Debug.LogWarning($"DatabaseManager: Failed to save seen puppy '{cleanKey}': {task.Exception}");
+                return;
+            }
+
+            LoadUserMatches(uid);
+        });
+    }
+
     public void LoadUserMatches(string userId)
     {
         if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(userId))

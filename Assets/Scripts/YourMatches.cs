@@ -27,6 +27,8 @@ public class YourMatches : MonoBehaviour
 
     [Header("Existing Card Slots")]
     [SerializeField] private Transform cardsParent; // Parent containing existing card objects (each with TMP_Text + Image)
+    [Tooltip("Optional child object name for the dog portrait Image. Leave blank to auto-detect.")]
+    [SerializeField] private string portraitChildName = "";
     [SerializeField] private Sprite defaultDogSprite;
     [SerializeField] private List<DogMatchArt> dogArtList = new List<DogMatchArt>();
 
@@ -146,6 +148,20 @@ public class YourMatches : MonoBehaviour
 
     private Image FindPortraitImage(Transform cardSlot, TMP_Text infoText)
     {
+        if (!string.IsNullOrWhiteSpace(portraitChildName))
+        {
+            Transform[] children = cardSlot.GetComponentsInChildren<Transform>(true);
+            foreach (Transform child in children)
+            {
+                if (child == null || child == cardSlot) continue;
+                if (string.Equals(child.name, portraitChildName.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    Image namedImage = child.GetComponent<Image>();
+                    if (namedImage != null) return namedImage;
+                }
+            }
+        }
+
         Image[] images = cardSlot.GetComponentsInChildren<Image>(true);
         foreach (Image img in images)
         {

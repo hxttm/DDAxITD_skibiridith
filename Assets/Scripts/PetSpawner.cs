@@ -26,6 +26,7 @@ public class PetSpawner : MonoBehaviour
     Dictionary<GameObject, GameObject> marks = new Dictionary<GameObject, GameObject>();
     Dictionary<GameObject, Quaternion> rest = new Dictionary<GameObject, Quaternion>();
     Dictionary<GameObject, Vector3> markBase = new Dictionary<GameObject, Vector3>();
+    HashSet<string> recordedIds = new HashSet<string>();
 
     void OnEnable()
     {
@@ -46,6 +47,14 @@ public class PetSpawner : MonoBehaviour
         if (spawned.TryGetValue(img.trackableId, out var pet))
         {
             pet.SetActive(img.trackingState == TrackingState.Tracking);
+            if (img.trackingState == TrackingState.Tracking)
+            {
+                string existingName = img.referenceImage.name;
+                if (!string.IsNullOrEmpty(existingName))
+                {
+                    TryRecordSeenPuppy(existingName.Split('_')[0], pet.name);
+                }
+            }
             return;
         }
         string name = img.referenceImage.name;
@@ -61,6 +70,20 @@ public class PetSpawner : MonoBehaviour
         newPet.transform.localRotation = prefab.transform.localRotation;
         newPet.transform.localScale    = prefab.transform.localScale;
         spawned[img.trackableId] = newPet;
+
+        TryRecordSeenPuppy(id, prefab.name);
+    }
+
+    void TryRecordSeenPuppy(string rawId, string fallbackNickname)
+    {
+        string cleanId = (rawId ?? "").Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(cleanId) || recordedIds.Contains(cleanId)) return;
+
+        recordedIds.Add(cleanId);
+        DatabaseManager.Instance?.RecordSeenPuppy(
+            trackedKey: cleanId,
+            nickname: fallbackNickname
+        );
     }
 
     void LateUpdate()
