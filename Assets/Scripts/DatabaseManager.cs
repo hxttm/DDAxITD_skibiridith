@@ -11,14 +11,21 @@ public class PetRecord
     public string petId;
     public string breed;
     public string nickname;
+    public string status = "Fully Vaccinated";
+    public string birthday = "N/A";
+    public string temperament = "Friendly";
 
     public PetRecord() { }
 
-    public PetRecord(string petId, string breed, string nickname)
+    public PetRecord(string petId, string breed, string nickname,
+        string status = "Fully Vaccinated", string birthday = "N/A", string temperament = "Friendly")
     {
         this.petId = petId;
         this.breed = breed;
         this.nickname = nickname;
+        this.status = status;
+        this.birthday = birthday;
+        this.temperament = temperament;
     }
 }
 
@@ -31,9 +38,14 @@ public class DatabaseManager : MonoBehaviour
     [Tooltip("Leave empty to use default Firebase Realtime Database URL from google-services.json / GoogleService-Info.plist")]
     public string databaseUrl = "";
 
+    public int CurrentMatchCount { get; private set; }
+
     private DatabaseReference dbRoot;
     private FirebaseAuth auth;
     private bool isInitialized;
+
+    private readonly object lockObj = new object();
+    private List<PetRecord> pendingMatchesToInvoke;
 
     private void Awake()
     {
@@ -45,6 +57,25 @@ public class DatabaseManager : MonoBehaviour
 
         Instance = this;
         InitializeFirebase();
+    }
+
+    private void Update()
+    {
+        List<PetRecord> readyMatches = null;
+        lock (lockObj)
+        {
+            if (pendingMatchesToInvoke != null)
+            {
+                readyMatches = pendingMatchesToInvoke;
+                pendingMatchesToInvoke = null;
+            }
+        }
+
+        if (readyMatches != null && Application.isPlaying)
+        {
+            CurrentMatchCount = readyMatches.Count;
+            OnMatchesLoaded?.Invoke(readyMatches);
+        }
     }
 
     private void InitializeFirebase()
@@ -75,7 +106,8 @@ public class DatabaseManager : MonoBehaviour
         string uid = auth?.CurrentUser?.UserId;
         if (string.IsNullOrEmpty(uid))
         {
-            OnMatchesLoaded?.Invoke(new List<PetRecord>());
+            CurrentMatchCount = 0;
+            UnityMainThreadDispatcherOrInvoke(new List<PetRecord>());
             return;
         }
 
@@ -86,11 +118,13 @@ public class DatabaseManager : MonoBehaviour
     {
         if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(userId))
         {
-            OnMatchesLoaded?.Invoke(new List<PetRecord>());
+            CurrentMatchCount = 0;
+            UnityMainThreadDispatcherOrInvoke(new List<PetRecord>());
             return;
         }
 
-        dbRoot.Child("users").Child(userId).Child("pets").GetValueAsync().ContinueWith(task =>
+        DatabaseReference userRef = dbRoot.Child("users").Child(userId);
+        userRef.Child("pets").GetValueAsync().ContinueWith(task =>
         {
             List<PetRecord> results = new List<PetRecord>();
 
@@ -110,10 +144,20 @@ public class DatabaseManager : MonoBehaviour
                     string petId = petSnap.Child("petId").Value?.ToString() ?? keyId;
                     string breed = petSnap.Child("breed").Value?.ToString() ?? "";
                     string nickname = petSnap.Child("nickname").Value?.ToString() ?? "";
+                    string status = petSnap.Child("status").Value?.ToString();
+                    string birthday = petSnap.Child("birthday").Value?.ToString();
+                    string temperament = petSnap.Child("temperament").Value?.ToString();
 
-                    results.Add(new PetRecord(petId, breed, nickname));
+                    if (string.IsNullOrWhiteSpace(status)) status = "Fully Vaccinated";
+                    if (string.IsNullOrWhiteSpace(birthday)) birthday = "N/A";
+                    if (string.IsNullOrWhiteSpace(temperament)) temperament = "Friendly";
+
+                    results.Add(new PetRecord(petId, breed, nickname, status, birthday, temperament));
                 }
             }
+
+            // Write matchCount into Firebase Realtime Database JSON so it stays visible and synced
+            userRef.Child("matchCount").SetValueAsync(results.Count);
 
             UnityMainThreadDispatcherOrInvoke(results);
         });
@@ -121,10 +165,10 @@ public class DatabaseManager : MonoBehaviour
 
     private void UnityMainThreadDispatcherOrInvoke(List<PetRecord> results)
     {
-        // Ensures UI updates run safely on Unity's main thread if needed
-        if (Application.isPlaying)
+        if (results == null) return;
+        lock (lockObj)
         {
-            OnMatchesLoaded?.Invoke(results);
+            pendingMatchesToInvoke = results;
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 [Serializable]
 public class DogMatchArt
@@ -19,8 +20,13 @@ public class YourMatches : MonoBehaviour
     [SerializeField] private GameObject emptyMatchesPanel;
     [SerializeField] private GameObject populatedMatchesPanel;
 
-    [Header("Existing Image Slots")]
-    [SerializeField] private Transform cardsParent; // Parent containing existing Image objects
+    [Header("Match Counter UI")]
+    [SerializeField] private TMP_Text matchCountText;
+    [SerializeField] private string matchCountFormat = "Number of matches: {0}/{1}";
+    [SerializeField] private int maxMatches = 5;
+
+    [Header("Existing Card Slots")]
+    [SerializeField] private Transform cardsParent; // Parent containing existing card objects (each with TMP_Text + Image)
     [SerializeField] private Sprite defaultDogSprite;
     [SerializeField] private List<DogMatchArt> dogArtList = new List<DogMatchArt>();
 
@@ -66,31 +72,88 @@ public class YourMatches : MonoBehaviour
     public void RenderMatches(List<PetRecord> pets)
     {
         currentPetList = pets ?? new List<PetRecord>();
-        bool hasAnyMatches = currentPetList.Count > 0;
+        int matchCount = currentPetList.Count;
+        int effectiveMax = Mathf.Max(1, maxMatches);
+        bool hasAnyMatches = matchCount > 0;
+
+        if (matchCountText != null)
+        {
+            matchCountText.text = FormatMatchCount(matchCount, effectiveMax);
+        }
 
         if (emptyMatchesPanel != null) emptyMatchesPanel.SetActive(!hasAnyMatches);
         if (populatedMatchesPanel != null) populatedMatchesPanel.SetActive(hasAnyMatches);
 
         if (cardsParent == null) return;
 
-        Image[] slotImages = cardsParent.GetComponentsInChildren<Image>(true);
-
-        for (int i = 0; i < slotImages.Length; i++)
+        int slotCount = cardsParent.childCount;
+        for (int i = 0; i < slotCount; i++)
         {
-            Image slot = slotImages[i];
-            if (slot == null || slot.transform == cardsParent) continue;
+            Transform cardSlot = cardsParent.GetChild(i);
+            if (cardSlot == null) continue;
 
-            if (i < currentPetList.Count)
+            if (i < matchCount)
             {
-                slot.gameObject.SetActive(true);
-                slot.sprite = FindSpriteForPet(currentPetList[i]);
-                slot.preserveAspect = true;
+                PetRecord pet = currentPetList[i];
+                cardSlot.gameObject.SetActive(true);
+
+                TMP_Text infoText = cardSlot.GetComponentInChildren<TMP_Text>(true);
+                if (infoText != null)
+                {
+                    string displayName = string.IsNullOrWhiteSpace(pet.nickname) ? pet.petId : pet.nickname;
+                    string displayBreed = string.IsNullOrWhiteSpace(pet.breed) ? "Unknown" : pet.breed;
+                    string displayStatus = string.IsNullOrWhiteSpace(pet.status) ? "Fully Vaccinated" : pet.status;
+                    string displayBirthday = string.IsNullOrWhiteSpace(pet.birthday) ? "N/A" : pet.birthday;
+                    string displayTemperament = string.IsNullOrWhiteSpace(pet.temperament) ? "Friendly" : pet.temperament;
+
+                    infoText.text =
+                        $"<b>Name: {displayName}</b>\n" +
+                        $"Breed: {displayBreed}\n" +
+                        $"Status: {displayStatus}\n" +
+                        $"Birthday: {displayBirthday}\n" +
+                        $"Temperament: {displayTemperament}";
+                }
+
+                Image portraitImage = FindPortraitImage(cardSlot, infoText);
+                if (portraitImage != null)
+                {
+                    portraitImage.sprite = FindSpriteForPet(pet);
+                    portraitImage.preserveAspect = true;
+                }
             }
             else
             {
-                slot.gameObject.SetActive(false);
+                cardSlot.gameObject.SetActive(false);
             }
         }
+    }
+
+    private string FormatMatchCount(int current, int total)
+    {
+        string format = string.IsNullOrWhiteSpace(matchCountFormat)
+            ? "Number of matches: {0}/{1}"
+            : matchCountFormat;
+
+        try
+        {
+            return string.Format(format, current, total);
+        }
+        catch (FormatException)
+        {
+            return $"{format} ({current}/{total})";
+        }
+    }
+
+    private Image FindPortraitImage(Transform cardSlot, TMP_Text infoText)
+    {
+        Image[] images = cardSlot.GetComponentsInChildren<Image>(true);
+        foreach (Image img in images)
+        {
+            if (img == null || img.transform == cardSlot) continue;
+            if (infoText != null && img.transform == infoText.transform) continue;
+            return img;
+        }
+        return null;
     }
 
     private Sprite FindSpriteForPet(PetRecord pet)
