@@ -5,20 +5,6 @@ using UnityEngine.UI;
 using TMPro;
 using Firebase.Auth;
 
-// AppFlow
-// Links all your existing screens (panels) into one flow:
-//   Splash -> Sign Up -> Sign In -> Tutorial 1 -> 2 -> 3 -> Home
-//   Home: Meet the pups -> Scanning page     Pup friends -> Pups you've met
-//   Scanning page: "Pup friends: 1/4" live counter (goes up when you play with a new pup)
-//                  4/4 -> "All pups met! Tap to adopt your favourite!" -> Pups you've met
-//   Pups you've met: Adopt a pup -> Congrats page + collection instructions -> Back to Start (Home)
-//
-// The Pup friends counter is saved in Firebase (users/{uid}/pupFriends) through DatabaseManager,
-// and loaded back from Firebase after sign-in and whenever you open Home, Scanning or Pups you've met.
-//
-// Put this on an empty GameObject called "AppFlow" and drag your panels and buttons into the slots.
-// Buttons are linked by this script, so you DON'T add OnClick events for them
-// (except Sign Up / Log In, which stay linked to AuthManager as before).
 public class AppFlow : MonoBehaviour
 {
     public static AppFlow Instance { get; private set; }

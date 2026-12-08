@@ -51,23 +51,6 @@ public class AuthManager : MonoBehaviour
             if (signUpButton != null) signUpButton.interactable = true;
 
             SetStatus("Already have an account? Log in.\nNew here? Sign up.", false);
-
-            if (auth.CurrentUser != null)
-            {
-                FirebaseUser cachedUser = auth.CurrentUser;
-                cachedUser.ReloadAsync().ContinueWithOnMainThread(reloadTask =>
-                {
-                    if (reloadTask.IsFaulted || reloadTask.IsCanceled || auth.CurrentUser == null)
-                    {
-                        auth.SignOut();
-                        SetStatus("Already have an account? Log in.\nNew here? Sign up.", false);
-                    }
-                    else
-                    {
-                        HandleAuthSuccess(auth.CurrentUser, "Welcome back!");
-                    }
-                });
-            }
         });
     }
 
@@ -123,7 +106,11 @@ public class AuthManager : MonoBehaviour
                     return;
                 }
 
-                HandleAuthSuccess(task.Result.User, "Logged in successfully!");
+                FirebaseUser user = task.Result.User;
+                string greeting = IsReturningUser(user)
+                    ? "Welcome back!"
+                    : "Account created! Welcome.";
+                HandleAuthSuccess(user, greeting);
             });
     }
 
@@ -144,6 +131,15 @@ public class AuthManager : MonoBehaviour
     public string GetCurrentUserId()
     {
         return auth?.CurrentUser?.UserId ?? "";
+    }
+
+    private bool IsReturningUser(FirebaseUser user)
+    {
+        if (user?.Metadata == null) return false;
+
+        DateTime created = user.Metadata.CreationTimestamp;
+        DateTime lastSignIn = user.Metadata.LastSignInTimestamp;
+        return (lastSignIn - created).TotalSeconds > 5;
     }
 
     private bool ValidateInputs(out string email, out string password)
