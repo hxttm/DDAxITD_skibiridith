@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using TMPro;
 
 public class DogAboutCardPopup : MonoBehaviour
 {
@@ -12,6 +13,14 @@ public class DogAboutCardPopup : MonoBehaviour
 
     [Header("Drag Your 5 Card Sprites Here")]
     [SerializeField] private List<Sprite> cardSprites = new List<Sprite>();
+
+    [Header("Top Progress & 4/4 Banner")]
+    [SerializeField] private TMP_Text pupFriendsText;     // Your "Pup friends: 0/4" TMP_Text
+    [SerializeField] private GameObject allPupsMetBanner; // Your "All pups met!" banner object
+    [SerializeField] private int requiredPups = 4;
+    [SerializeField] private bool syncFromDatabaseManager = true;
+
+    private int currentMetCount = 0;
 
     private void Awake()
     {
@@ -29,6 +38,29 @@ public class DogAboutCardPopup : MonoBehaviour
         {
             cardPopupImage.gameObject.SetActive(false);
         }
+
+        if (allPupsMetBanner != null)
+        {
+            allPupsMetBanner.SetActive(false);
+        }
+
+        UpdateProgressUI(0);
+    }
+
+    private void OnEnable()
+    {
+        if (syncFromDatabaseManager)
+        {
+            DatabaseManager.OnMatchesLoaded += HandleMatchesLoaded;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (syncFromDatabaseManager)
+        {
+            DatabaseManager.OnMatchesLoaded -= HandleMatchesLoaded;
+        }
     }
 
     private void Update()
@@ -42,6 +74,28 @@ public class DogAboutCardPopup : MonoBehaviour
                 cardPopupImage.sprite = matched;
                 cardPopupImage.preserveAspect = true;
             }
+        }
+    }
+
+    private void HandleMatchesLoaded(List<PetRecord> pets)
+    {
+        int count = pets != null ? pets.Count : 0;
+        UpdateProgressUI(count);
+    }
+
+    public void UpdateProgressUI(int metCount)
+    {
+        int target = Mathf.Max(1, requiredPups);
+        currentMetCount = Mathf.Clamp(metCount, 0, target);
+
+        if (pupFriendsText != null)
+        {
+            pupFriendsText.text = $"Pup friends: {currentMetCount}/{target}";
+        }
+
+        if (allPupsMetBanner != null)
+        {
+            allPupsMetBanner.SetActive(currentMetCount >= target);
         }
     }
 
