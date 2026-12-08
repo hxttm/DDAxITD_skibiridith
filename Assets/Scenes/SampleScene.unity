@@ -3732,7 +3732,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &430036365
 RectTransform:
   m_ObjectHideFlags: 0
@@ -13963,14 +13963,14 @@ RectTransform:
   m_GameObject: {fileID: 1736282297}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.9057482, y: 0.5032769, z: 0.9057481}
+  m_LocalScale: {x: 0.90574807, y: 0.50327694, z: 0.9057481}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2008150818}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -465.09973, y: 440.59912}
+  m_AnchoredPosition: {x: -465.09973, y: 383.74066}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1736282299
@@ -15849,7 +15849,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -130.46269}
+  m_AnchoredPosition: {x: 0, y: -35}
   m_SizeDelta: {x: 1016.1765, y: 500}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2008150819
@@ -17388,6 +17388,7 @@ MonoBehaviour:
   lockedHint: {fileID: 0}
   congratsPanel: {fileID: 1915301837}
   adoptedText: {fileID: 346431660}
+  adoptedPupImage: {fileID: 335504457}
   instructionsText: {fileID: 2014238561}
   instructions: 'Collect your pup at Pawsibly Shelter, Tue to Sun, 10am to 6pm. Bring
     your IC and this screen.
@@ -17733,7 +17734,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2123429804
 RectTransform:
   m_ObjectHideFlags: 0

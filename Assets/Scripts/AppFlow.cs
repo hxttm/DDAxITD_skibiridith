@@ -60,6 +60,8 @@ public class AppFlow : MonoBehaviour
     public GameObject congratsPanel;
     [Tooltip("Optional: shows 'You adopted Pico!'")]
     public TMP_Text adoptedText;
+    [Tooltip("Optional: the UI Image on Congrats that displays the adopted pup's image/card.")]
+    public Image adoptedPupImage;
     [Tooltip("Optional: the collection instructions text.")]
     public TMP_Text instructionsText;
     [TextArea(5, 10)]
@@ -357,6 +359,13 @@ public class AppFlow : MonoBehaviour
         Play(adoptSound);
 
         if (adoptedText != null) adoptedText.text = "You adopted " + pup + "!";
+        if (adoptedPupImage != null && pupsMetList != null)
+        {
+            Sprite pupSprite = pupsMetList.GetSpriteForPupName(pup);
+            adoptedPupImage.sprite = pupSprite;
+            adoptedPupImage.preserveAspect = true;
+            adoptedPupImage.enabled = pupSprite != null;
+        }
         if (instructionsText != null) instructionsText.text = instructions.Replace("{dog}", pup);
         ShowPage(Page.Congrats);
     }

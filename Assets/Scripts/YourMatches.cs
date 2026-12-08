@@ -58,6 +58,7 @@ public class YourMatches : MonoBehaviour
     private void OnDisable()
     {
         DatabaseManager.OnMatchesLoaded -= RenderMatches;
+        currentPetList.Clear();
     }
 
     public void RequestLatestMatches()
@@ -132,6 +133,36 @@ public class YourMatches : MonoBehaviour
                 cardSlot.gameObject.SetActive(false);
             }
         }
+    }
+
+    public Sprite GetSpriteForPupName(string pupName)
+    {
+        if (string.IsNullOrWhiteSpace(pupName)) return defaultDogSprite;
+
+        string target = pupName.Trim().ToLowerInvariant();
+        foreach (PetRecord pet in currentPetList)
+        {
+            if (pet == null) continue;
+            string id = (pet.petId ?? "").Trim().ToLowerInvariant();
+            string nick = (pet.nickname ?? "").Trim().ToLowerInvariant();
+            if (id == target || nick == target)
+            {
+                return FindSpriteForPet(pet);
+            }
+        }
+
+        foreach (DogMatchArt item in dogArtList)
+        {
+            string key = (item.matchKey ?? "").Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(key) || item.dogSprite == null) continue;
+
+            if (key == target || target.Contains(key) || key.Contains(target))
+            {
+                return item.dogSprite;
+            }
+        }
+
+        return defaultDogSprite;
     }
 
     private string FormatMatchCount(int current, int total)
