@@ -223,7 +223,11 @@ public class AppFlow : MonoBehaviour
     // Back on the scanning page: in Life size mode it goes back to scanning, otherwise to Home.
     void ScanBack()
     {
-        if (PupButtons.Instance != null && PupButtons.Instance.InLifeSize) PupButtons.Instance.EndLifeSize();
+        var pb = PupButtons.Instance;
+        Debug.Log("[AppFlow] Scanner Back pressed. In Life size: " + (pb != null && pb.InLifeSize) +
+                  (pb == null ? " (no PupButtons found!)" : ""));
+        if (pb != null && pb.InLifeSize) pb.EndLifeSize();
+        else if (pb != null && pb.LifeEndedFrame == Time.frameCount) { }   // this same tap already left Life size
         else ShowPage(Page.Home);
     }
 
@@ -551,6 +555,7 @@ public class AppFlow : MonoBehaviour
                     relay.OnTapped = () =>
                     {
                         if (!AllPupsMet || adopted != null) return;
+                        Debug.Log("[AppFlow] Tapped card '" + card.name + "' -> adopting " + (cardPup ?? "slot " + cardSlot));
                         if (cardPup != null) Adopt(cardPup); else AdoptSlot(cardSlot);
                     };
                 }
@@ -560,7 +565,12 @@ public class AppFlow : MonoBehaviour
             if (wiredAdoptButtons.Add(adopt))
             {
                 int slot = i;
-                adopt.onClick.AddListener(() => AdoptSlot(slot));
+                string cardPup = YourMatches.PupOf(card.name);   // the Adopt button on card "Pico" adopts Pico
+                adopt.onClick.AddListener(() =>
+                {
+                    Debug.Log("[AppFlow] Adopt button on card '" + card.name + "' -> adopting " + (cardPup ?? "slot " + slot));
+                    if (cardPup != null) Adopt(cardPup); else AdoptSlot(slot);
+                });
             }
         }
     }

@@ -93,6 +93,19 @@ public class AdopteeCardController : MonoBehaviour
     {
         if (isSaving) return;
 
+        // AppFlow handles adopting (only at 4/4, saves pets/selectedPup), so this card writes nothing itself.
+        if (AppFlow.Instance != null)
+        {
+            // the pup this card is named after (card "Pico" adopts Pico), not a name left over from before
+            string pup = null;
+            for (Transform t = transform; t != null && pup == null; t = t.parent) pup = YourMatches.PupOf(t.name);
+            if (pup == null) pup = petName;
+            Debug.Log("AdopteeCardController: tapped card '" + name + "' -> adopting " + pup);
+            if (AppFlow.Instance.AllPupsMet) AppFlow.Instance.Adopt(pup);
+            else Debug.Log("AdopteeCardController: play with all 4 pups before adopting.");
+            return;
+        }
+
         string uid = FirebaseAuth.DefaultInstance?.CurrentUser?.UserId;
         if (string.IsNullOrEmpty(uid))
         {
