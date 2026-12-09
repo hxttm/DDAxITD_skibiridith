@@ -63,6 +63,18 @@ public class PupButtons : MonoBehaviour
     Transform lastSingleDog;
     bool loggedFirstDog;
     bool wasLife;
+    Vector2 backPress;
+
+    bool LifeBackHit(Vector2 pos)
+    {
+        if (lifeSizeBackButton == null || !lifeSizeBackButton.gameObject.activeInHierarchy) return false;
+        var rt = lifeSizeBackButton.transform as RectTransform;
+        if (RectTransformUtility.RectangleContainsScreenPoint(rt, pos, null)) return true;
+        // the arrow picture may be on the parent object
+        var parent = rt.parent as RectTransform;
+        return parent != null && parent.GetComponent<Button>() != null &&
+               RectTransformUtility.RectangleContainsScreenPoint(parent, pos, null);
+    }
 
     void Awake()
     {
@@ -116,6 +128,17 @@ public class PupButtons : MonoBehaviour
         {
             wasLife = life;
             if (AppFlow.Instance != null) AppFlow.Instance.RefreshCounter();
+        }
+
+        // Backup for the Life size Back button: works even if text or a panel lies on top of it
+        if (life && PetUtils.ReadPointer(out Vector2 ppos, out bool pdown, out _, out bool pup))
+        {
+            if (pdown) backPress = ppos;
+            if (pup && (ppos - backPress).magnitude < 40f && LifeBackHit(ppos) && LifeEndedFrame != Time.frameCount)
+            {
+                EndLifeSize();
+                life = false;
+            }
         }
 
         RefreshDogs(life);
@@ -173,8 +196,13 @@ public class PupButtons : MonoBehaviour
     // Back to normal scanning (Life size Back button, or the scanner's Back button in Life size).
     public void EndLifeSize()
     {
+        if (lifeSize != null && lifeSize.IsActive) LifeEndedFrame = Time.frameCount;
+        Debug.Log("[PupButtons] Leaving Life size, back to scanning.");
         if (lifeSize != null) lifeSize.End();
     }
+
+    // The frame Life size was ended by a Back button (so a 2nd Back listener on the same tap doesn't also go Home).
+    public int LifeEndedFrame { get; private set; } = -1;
 
     void StartLifeSize()
     {
