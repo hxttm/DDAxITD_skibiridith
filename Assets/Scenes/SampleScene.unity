@@ -319,7 +319,7 @@ GameObject:
   - component: {fileID: 63716635}
   - component: {fileID: 63716634}
   m_Layer: 5
-  m_Name: back
+  m_Name: scan back
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1800,7 +1800,7 @@ MonoBehaviour:
   helpButton: {fileID: 201612783}
   sitSeconds: 3
   lifeSizeButton: {fileID: 263052351}
-  lifeSizeBackButton: {fileID: 0}
+  lifeSizeBackButton: {fileID: 1535935271}
   lifeSizeBar: {fileID: 1356022282}
   hideInLifeSize:
   - {fileID: 1168223501}
@@ -3172,16 +3172,16 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 369782350}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 3.4070337, y: 12.227161, z: 3.4070337}
+  m_LocalScale: {x: 4.1599884, y: 10.8387985, z: 4.159988}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1168223502}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -75, y: -116}
+  m_AnchoredPosition: {x: -91, y: -130}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &369782352
@@ -4207,7 +4207,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &436424524
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6114,7 +6114,7 @@ GameObject:
   - component: {fileID: 723693216}
   - component: {fileID: 723693218}
   m_Layer: 5
-  m_Name: back
+  m_Name: no match back
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6353,7 +6353,7 @@ GameObject:
   - component: {fileID: 740482102}
   - component: {fileID: 740482101}
   m_Layer: 5
-  m_Name: back
+  m_Name: 'life back '
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -9791,7 +9791,7 @@ RectTransform:
   m_GameObject: {fileID: 1168223501}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.49999997, y: 0.11889036, z: 1}
+  m_LocalScale: {x: 0.49999997, y: 0.16375959, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 369782351}
@@ -9799,7 +9799,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 606.89703}
+  m_AnchoredPosition: {x: 0, y: 606}
   m_SizeDelta: {x: 316.1765, y: -824.08374}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1168223503
@@ -9815,7 +9815,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.25882354, g: 0.03137255, b: 0.015686275, a: 0.78431374}
+  m_Color: {r: 0.25882354, g: 0.03137255, b: 0.015686275, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -13045,7 +13045,7 @@ GameObject:
   - component: {fileID: 1535935269}
   - component: {fileID: 1535935271}
   m_Layer: 5
-  m_Name: back
+  m_Name: life back
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -13550,7 +13550,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: -338}
-  m_SizeDelta: {x: 200, y: 50}
+  m_SizeDelta: {x: 150, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1624122922
 GameObject:
@@ -14317,7 +14317,7 @@ GameObject:
   - component: {fileID: 1736282299}
   - component: {fileID: 1736282301}
   m_Layer: 5
-  m_Name: back
+  m_Name: match back
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -16596,7 +16596,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 606.89703}
+  m_AnchoredPosition: {x: 0, y: 602.00006}
   m_SizeDelta: {x: 316.1765, y: -824.08374}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2021513726
@@ -17457,7 +17457,7 @@ GameObject:
   - component: {fileID: 2099605352}
   - component: {fileID: 2099605354}
   m_Layer: 5
-  m_Name: back
+  m_Name: scan back
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -17899,12 +17899,11 @@ MonoBehaviour:
   counterText: {fileID: 369782353}
   counterFormat: 'Pup Friends:  {0}/{1}'
   allPupsMetButton: {fileID: 254392235}
+  allPupsMetPanel: {fileID: 2021513724}
   allMetCounterText: All pups met! Tap to adopt your favourite!
   pupsMetPanel: {fileID: 274591547}
-  pupsMetBackButton: {fileID: 2099605354}
+  pupsMetBackButton: {fileID: 1736282301}
   morePupsMetBackButtons:
-  - {fileID: 1535935271}
-  - {fileID: 1736282301}
   - {fileID: 723693218}
   pupsMetList: {fileID: 274591549}
   adoptButtonName: AdoptButton
