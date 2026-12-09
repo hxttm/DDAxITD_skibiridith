@@ -26,17 +26,20 @@ public class YourMatches : MonoBehaviour
     [SerializeField] private int maxMatches = 4;
 
     [Header("Existing Card Slots")]
-    [SerializeField] private Transform cardsParent; // Parent containing existing card objects (each with TMP_Text + Image)
+    [SerializeField] private Transform cardsParent;
     [Tooltip("Optional child object name for the dog portrait Image. Leave blank to auto-detect.")]
     [SerializeField] private string portraitChildName = "";
     [SerializeField] private Sprite defaultDogSprite;
     [SerializeField] private List<DogMatchArt> dogArtList = new List<DogMatchArt>();
-    [Tooltip("Last line on every card (leave empty for none).")]
-    [SerializeField] private string extraLine = "Please collect at Pawsibly Yours within a week";
+    [Tooltip("Last line on every card before confirmation (leave empty for none).")]
+    [SerializeField] private string extraLine = "Tap to select your pup";
 
     private List<PetRecord> currentPetList = new List<PetRecord>();
+    private List<PetRecord> allScannedPets = new List<PetRecord>();
+    private List<Vector2> slotPositions;
 
-    // Used by AppFlow to put Adopt buttons on the cards.
+    private static readonly string[] PupNames = { "Bao", "Lucky", "Pico", "Rex" };
+
     public Transform cardsParentTransform => cardsParent;
     public IReadOnlyList<PetRecord> CurrentPets => currentPetList;
 
@@ -77,9 +80,6 @@ public class YourMatches : MonoBehaviour
         }
     }
 
-    private List<PetRecord> allScannedPets = new List<PetRecord>();
-
-    // Shows the list again (AppFlow calls this when your pup friends change).
     public void Rerender()
     {
         RenderMatches(allScannedPets);
@@ -89,25 +89,66 @@ public class YourMatches : MonoBehaviour
     {
         allScannedPets = pets ?? new List<PetRecord>();
 
-        // Only the pups you've PLAYED with (your pup friends), not every pup the camera scanned.
-        // (In the XR Simulation room all 4 cards get scanned at once, so they all showed up.)
+        int friendCount = AppFlow.Instance != null
+            ? AppFlow.Instance.FriendCount
+            : (dbManager != null ? dbManager.PupFriendCount : allScannedPets.Count);
+
+        string confirmedPet = dbManager != null ? dbManager.SelectedPetName : null;
+        bool showOnlyConfirmedPet = friendCount >= maxMatches && !string.IsNullOrWhiteSpace(confirmedPet);
+
         currentPetList = new List<PetRecord>();
-        var seen = new HashSet<string>();
-        foreach (var pet in allScannedPets)
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (showOnlyConfirmedPet)
         {
-            if (pet == null) continue;
-            string name = string.IsNullOrWhiteSpace(pet.nickname) ? pet.petId : pet.nickname;
-            bool friend = AppFlow.Instance == null
-                || AppFlow.Instance.IsFriend(pet.nickname) || AppFlow.Instance.IsFriend(pet.petId);
-            if (friend && seen.Add((name ?? "").Trim().ToLowerInvariant())) currentPetList.Add(pet);
+            string cleanSelected = FormatProperName(confirmedPet);
+            currentPetList.Add(new PetRecord(cleanSelected.ToLowerInvariant(), "", cleanSelected));
         }
-        int matchCount = currentPetList.Count;
+        else
+        {
+            foreach (var pet in allScannedPets)
+            {
+                if (pet == null) continue;
+                string rawName = string.IsNullOrWhiteSpace(pet.nickname) ? pet.petId : pet.nickname;
+                bool friend = AppFlow.Instance == null
+                    || AppFlow.Instance.IsFriend(pet.nickname) || AppFlow.Instance.IsFriend(pet.petId);
+
+                if (friend && !string.IsNullOrWhiteSpace(rawName))
+                {
+                    string cleanName = FormatProperName(rawName);
+                    if (seen.Add(cleanName))
+                    {
+                        currentPetList.Add(new PetRecord(cleanName.ToLowerInvariant(), "", cleanName, pet.status));
+                    }
+                }
+            }
+
+            if (currentPetList.Count == 0 && AppFlow.Instance != null && AppFlow.Instance.FriendOrder.Count > 0)
+            {
+                foreach (var f in AppFlow.Instance.FriendOrder)
+                {
+                    string cleanName = FormatProperName(f);
+                    if (seen.Add(cleanName))
+                    {
+                        bool interacted = AppFlow.Instance.IsInteractedFully(cleanName);
+                        currentPetList.Add(new PetRecord(
+                            cleanName.ToLowerInvariant(),
+                            "",
+                            cleanName,
+                            interacted ? "Interacted Fully" : "Not Interacted Fully"
+                        ));
+                    }
+                }
+            }
+        }
+
         int effectiveMax = Mathf.Max(1, maxMatches);
-        bool hasAnyMatches = matchCount > 0;
+        int displayCount = Mathf.Clamp(friendCount, 0, effectiveMax);
+        bool hasAnyMatches = currentPetList.Count > 0;
 
         if (matchCountText != null)
         {
-            matchCountText.text = FormatMatchCount(matchCount, effectiveMax);
+            matchCountText.text = FormatMatchCount(displayCount, effectiveMax);
         }
 
         if (emptyMatchesPanel != null) emptyMatchesPanel.SetActive(!hasAnyMatches);
@@ -115,11 +156,8 @@ public class YourMatches : MonoBehaviour
 
         if (cardsParent == null) return;
 
-        // Cards named after the pups (Bao, Lucky, Rex, Pico): show the card of each pup friend,
-        // and leave the card's own design (text + picture) as it is.
         if (CardsNamedByPup())
         {
-            // remember the card spots, top to bottom (only once)
             if (slotPositions == null)
             {
                 slotPositions = new List<Vector2>();
@@ -128,26 +166,41 @@ public class YourMatches : MonoBehaviour
                 slotPositions.Sort((a, b) => b.y.CompareTo(a.y));
             }
 
-            // which pups to show, in the order you played with them
             var order = new List<string>();
-            if (AppFlow.Instance != null)
-                foreach (var f in AppFlow.Instance.FriendOrder) if (!order.Contains(f)) order.Add(f);
-            foreach (var pet in currentPetList)
+            if (showOnlyConfirmedPet)
             {
-                string p = PupOf(pet.nickname) ?? PupOf(pet.petId);
-                if (p != null && !order.Contains(p)) order.Add(p);
+                string p = PupOf(confirmedPet) ?? FormatProperName(confirmedPet);
+                order.Add(p);
             }
-            order.RemoveAll(p => !currentPetList.Exists(pet => SamePup(p, pet.nickname) || SamePup(p, pet.petId)));
+            else
+            {
+                if (AppFlow.Instance != null)
+                    foreach (var f in AppFlow.Instance.FriendOrder) if (!order.Contains(f)) order.Add(f);
+                foreach (var pet in currentPetList)
+                {
+                    string p = PupOf(pet.nickname) ?? PupOf(pet.petId);
+                    if (p != null && !order.Contains(p)) order.Add(p);
+                }
+                order.RemoveAll(p => !currentPetList.Exists(pet => SamePup(p, pet.nickname) || SamePup(p, pet.petId)));
+            }
 
             var cards = new List<Transform>();
             for (int i = 0; i < cardsParent.childCount; i++) cards.Add(cardsParent.GetChild(i));
             foreach (var card in cards)
             {
-                int k = order.IndexOf(PupOf(card.name));
+                string cardPup = PupOf(card.name);
+                int k = order.IndexOf(cardPup);
                 card.gameObject.SetActive(k >= 0);
                 if (k < 0) continue;
+
                 card.SetSiblingIndex(Mathf.Min(k, cardsParent.childCount - 1));
                 if (card is RectTransform rt && k < slotPositions.Count) rt.anchoredPosition = slotPositions[k];
+
+                if (showOnlyConfirmedPet && cardPup != null)
+                {
+                    TMP_Text cardText = card.GetComponentInChildren<TMP_Text>(true);
+                    if (cardText != null) cardText.text = $"<b>{cardPup}</b>";
+                }
             }
             return;
         }
@@ -158,27 +211,29 @@ public class YourMatches : MonoBehaviour
             Transform cardSlot = cardsParent.GetChild(i);
             if (cardSlot == null) continue;
 
-            if (i < matchCount)
+            if (i < currentPetList.Count)
             {
                 PetRecord pet = currentPetList[i];
                 cardSlot.gameObject.SetActive(true);
 
+                string displayName = string.IsNullOrWhiteSpace(pet.nickname) ? pet.petId : FormatProperName(pet.nickname);
+
                 TMP_Text infoText = cardSlot.GetComponentInChildren<TMP_Text>(true);
                 if (infoText != null)
                 {
-                    string displayName = string.IsNullOrWhiteSpace(pet.nickname) ? pet.petId : pet.nickname;
-                    string displayBreed = string.IsNullOrWhiteSpace(pet.breed) ? "Unknown" : pet.breed;
-                    string displayStatus = string.IsNullOrWhiteSpace(pet.status) ? "Fully Vaccinated" : pet.status;
-                    string displayBirthday = string.IsNullOrWhiteSpace(pet.birthday) ? "N/A" : pet.birthday;
-                    string displayTemperament = string.IsNullOrWhiteSpace(pet.temperament) ? "Friendly" : pet.temperament;
-
-                    infoText.text =
-                        $"<b>Name: {displayName}</b>\n" +
-                        $"Breed: {displayBreed}\n" +
-                        $"Status: {displayStatus}\n" +
-                        $"Birthday: {displayBirthday}\n" +
-                        $"Temperament: {displayTemperament}" +
-                        (string.IsNullOrWhiteSpace(extraLine) ? "" : "\n" + extraLine);
+                    if (showOnlyConfirmedPet)
+                    {
+                        infoText.text = $"<b>{displayName}</b>";
+                    }
+                    else
+                    {
+                        bool interacted = AppFlow.Instance != null && AppFlow.Instance.IsInteractedFully(displayName);
+                        string interactionLabel = interacted ? "Interacted Fully: Yes" : "Interacted Fully: No";
+                        infoText.text =
+                            $"<b>{displayName}</b>\n" +
+                            $"{interactionLabel}" +
+                            (string.IsNullOrWhiteSpace(extraLine) ? "" : "\n" + extraLine);
+                    }
                 }
 
                 Image portraitImage = FindPortraitImage(cardSlot, infoText);
@@ -195,10 +250,6 @@ public class YourMatches : MonoBehaviour
         }
     }
 
-    private List<Vector2> slotPositions;
-
-    private static readonly string[] PupNames = { "Bao", "Lucky", "Pico", "Rex" };
-
     private bool CardsNamedByPup()
     {
         if (cardsParent == null || cardsParent.childCount == 0) return false;
@@ -207,7 +258,6 @@ public class YourMatches : MonoBehaviour
         return true;
     }
 
-    // "Lucky", "Lucky card", "lucky" -> "Lucky"
     public static string PupOf(string objectName)
     {
         if (string.IsNullOrEmpty(objectName)) return null;
@@ -222,10 +272,17 @@ public class YourMatches : MonoBehaviour
         return a != null && a == b;
     }
 
+    private static string FormatProperName(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        string s = raw.Trim();
+        return char.ToUpperInvariant(s[0]) + s.Substring(1).ToLowerInvariant();
+    }
+
     private string FormatMatchCount(int current, int total)
     {
         string format = string.IsNullOrWhiteSpace(matchCountFormat)
-            ? "Number of matches: {0}/{1}"
+            ? "Pups you've met: {0}/{1}"
             : matchCountFormat;
 
         try
