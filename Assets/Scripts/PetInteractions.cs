@@ -35,6 +35,12 @@ public class PetInteractions : MonoBehaviour
         [Tooltip("Play the loop part this many times instead. 0 = use Loop Seconds.")]
         public int loopCount = 0;
         public AudioClip sound;
+        [Tooltip("Repeat the sound for as long as the action plays (e.g. keep barking while angry).")]
+        public bool loopSound = false;
+        [Tooltip("Cut the sound off when the action ends (sits back up / stops wagging / stops barking).")]
+        public bool stopSoundWithAction = true;
+        [Tooltip("Stop the sound after this many seconds anyway. 0 = no limit.")]
+        public float maxSoundSeconds = 0f;
     }
 
     [Header("References (auto-filled if left empty)")]
@@ -299,11 +305,11 @@ public class PetInteractions : MonoBehaviour
     void StartGesture(Transform dog, GestureAnimation g, bool untilReleased, bool byPlayer = true)
     {
         if (byPlayer) DogInteracted?.Invoke(dog);
-        PlaySound(g.sound);
 
         Animator anim = dog.GetComponentInChildren<Animator>();
         if (anim == null || anim.runtimeAnimatorController == null)
         {
+            PlaySound(g.sound);
             WarnOnce(dog.name + "noanim", dog.name + " has no Animator Controller, so only the sound played.");
             return;
         }
@@ -312,6 +318,7 @@ public class PetInteractions : MonoBehaviour
         if (running.TryGetValue(anim, out Coroutine c) && c != null) StopCoroutine(c);
         released.Remove(anim);
 
+        StartActionSound(anim, g);
         running[anim] = StartCoroutine(PlayGesture(anim, dog.name, g, untilReleased));
     }
 
@@ -400,6 +407,8 @@ public class PetInteractions : MonoBehaviour
         int end = StateHash(anim, dogName, g.endState);
         if (end != 0 && Live(anim)) yield return PlayOnce(anim, end);
 
+        if (g.stopSoundWithAction) StopActionSound(anim);
+
         // 4. Back to idle
         int idle = StateHash(anim, dogName, idleState);
         if (idle != 0 && Live(anim)) anim.CrossFadeInFixedTime(idle, blendTime, 0);
@@ -451,6 +460,43 @@ public class PetInteractions : MonoBehaviour
             "No state called '" + stateName + "' in " + dogName + "'s Animator (Base Layer). " +
             "Clips in its controller: " + ClipNames(anim));
         return 0;
+    }
+
+    // Each pup gets its own sound player, so its sound can stop when its action stops.
+    readonly Dictionary<Animator, AudioSource> actionSounds = new Dictionary<Animator, AudioSource>();
+    readonly Dictionary<Animator, Coroutine> soundTimers = new Dictionary<Animator, Coroutine>();
+
+    void StartActionSound(Animator anim, GestureAnimation g)
+    {
+        StopActionSound(anim);
+        if (g.sound == null || anim == null) return;
+        if (!actionSounds.TryGetValue(anim, out AudioSource src) || src == null)
+        {
+            src = anim.gameObject.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.spatialBlend = 0f;
+            actionSounds[anim] = src;
+        }
+        src.clip = g.sound;
+        src.loop = g.loopSound;
+        src.volume = volume;
+        src.pitch = randomPitch ? Random.Range(0.92f, 1.08f) : 1f;
+        src.Play();
+        if (g.maxSoundSeconds > 0f) soundTimers[anim] = StartCoroutine(StopSoundAfter(anim, g.maxSoundSeconds));
+    }
+
+    IEnumerator StopSoundAfter(Animator anim, float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        soundTimers.Remove(anim);
+        StopActionSound(anim);
+    }
+
+    void StopActionSound(Animator anim)
+    {
+        if (anim == null) return;
+        if (soundTimers.TryGetValue(anim, out Coroutine c) && c != null) { StopCoroutine(c); soundTimers.Remove(anim); }
+        if (actionSounds.TryGetValue(anim, out AudioSource src) && src != null) src.Stop();
     }
 
     void PlaySound(AudioClip clip)
