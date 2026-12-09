@@ -101,6 +101,23 @@ public class DogAboutCardPopup : MonoBehaviour
     }
 
     private Vector2 pressStart;
+    private bool warnedHidden;
+
+    // Keep the card open while it's meant to be open, even if an old OnClick
+    // (e.g. AdopteeCardController's toggle) switches it off again.
+    private void LateUpdate()
+    {
+        if (openFor == null || cardPopupImage == null) return;
+        if (!cardPopupImage.gameObject.activeSelf) cardPopupImage.gameObject.SetActive(true);
+        if (!cardPopupImage.gameObject.activeInHierarchy && !warnedHidden)
+        {
+            warnedHidden = true;
+            Transform p = cardPopupImage.transform.parent;
+            while (p != null && p.gameObject.activeSelf) p = p.parent;
+            Debug.LogWarning("[DogAboutCardPopup] The card is on, but it's inside '" + (p != null ? p.name : "?") +
+                             "', which is switched off. Drag 'card pop up' out of it (e.g. straight under scanner).");
+        }
+    }
 
     private static bool Hit(RectTransform rt, Vector2 screenPos)
     {
@@ -140,6 +157,7 @@ public class DogAboutCardPopup : MonoBehaviour
         cardPopupImage.preserveAspect = true;
         cardPopupImage.gameObject.SetActive(true);
         openFor = pup;
+        Debug.Log("[DogAboutCardPopup] Showing " + card.name + " in '" + cardPopupImage.name + "'.");
     }
 
     public void Close()

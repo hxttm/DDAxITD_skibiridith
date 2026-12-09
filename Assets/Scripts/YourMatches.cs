@@ -31,6 +31,8 @@ public class YourMatches : MonoBehaviour
     [SerializeField] private string portraitChildName = "";
     [SerializeField] private Sprite defaultDogSprite;
     [SerializeField] private List<DogMatchArt> dogArtList = new List<DogMatchArt>();
+    [Tooltip("Last line on every card (leave empty for none).")]
+    [SerializeField] private string extraLine = "Please collect at Pawsibly Yours within a week";
 
     private List<PetRecord> currentPetList = new List<PetRecord>();
 
@@ -138,7 +140,8 @@ public class YourMatches : MonoBehaviour
                         $"Breed: {displayBreed}\n" +
                         $"Status: {displayStatus}\n" +
                         $"Birthday: {displayBirthday}\n" +
-                        $"Temperament: {displayTemperament}";
+                        $"Temperament: {displayTemperament}" +
+                        (string.IsNullOrWhiteSpace(extraLine) ? "" : "\n" + extraLine);
                 }
 
                 Image portraitImage = FindPortraitImage(cardSlot, infoText);
