@@ -62,6 +62,7 @@ public class PupButtons : MonoBehaviour
     float lastAny = -99f, lastSingle = -99f, lastMulti = -99f;
     Transform lastSingleDog;
     bool loggedFirstDog;
+    bool wasLife;
 
     void Awake()
     {
@@ -105,7 +106,17 @@ public class PupButtons : MonoBehaviour
 
         if (lifeSizeBar != null && lifeSizeBar.activeSelf != life) lifeSizeBar.SetActive(life);
         if (hideInLifeSize != null)
-            foreach (var g in hideInLifeSize) if (g != null && g.activeSelf == life) g.SetActive(!life);
+            foreach (var g in hideInLifeSize)
+            {
+                // the counter / All pups met panel are handled by AppFlow
+                if (g == null || (AppFlow.Instance != null && AppFlow.Instance.IsCounterObject(g))) continue;
+                if (g.activeSelf == life) g.SetActive(!life);
+            }
+        if (life != wasLife)
+        {
+            wasLife = life;
+            if (AppFlow.Instance != null) AppFlow.Instance.RefreshCounter();
+        }
 
         RefreshDogs(life);
 

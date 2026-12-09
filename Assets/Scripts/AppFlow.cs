@@ -61,6 +61,8 @@ public class AppFlow : MonoBehaviour
     public string counterFormat = "Pup friends: {0}/{1}";
     [Tooltip("'All pups met! Tap to adopt your favourite!' button (shown at 4/4).")]
     public Button allPupsMetButton;
+    [Tooltip("Optional: your own 'All pups met!' panel. Shown instead of the counter at 4/4; tapping it opens Your Matches.")]
+    public GameObject allPupsMetPanel;
     [Tooltip("At 4/4 the counter itself changes to this text and can be tapped to go to Your Matches.")]
     public string allMetCounterText = "All pups met! Tap to adopt your favourite!";
 
@@ -186,6 +188,16 @@ public class AppFlow : MonoBehaviour
         Remember(counterGroup != null ? counterGroup.transform : null);
         Remember(allPupsMetButton != null ? allPupsMetButton.transform : null);
         Remember(popup != null ? popup.transform : null);
+        Remember(allPupsMetPanel != null ? allPupsMetPanel.transform : null);
+        if (allPupsMetPanel != null)
+        {
+            var g = allPupsMetPanel.GetComponent<Graphic>();
+            if (g == null) g = allPupsMetPanel.GetComponentInChildren<Graphic>(true);
+            if (g != null) g.raycastTarget = true;
+            var r = allPupsMetPanel.GetComponent<AboutTapRelay>();
+            if (r == null) r = allPupsMetPanel.AddComponent<AboutTapRelay>();
+            r.OnTapped = () => { if (AllPupsMet && page == Page.Scan) OpenPupsMet(Page.Scan); };
+        }
 
         if (pupsMetTitle != null) pupsMetTitleNormal = pupsMetTitle.text;
 
@@ -332,6 +344,32 @@ public class AppFlow : MonoBehaviour
 
         // YourMatches fills its cards when the database answers, so keep the Adopt buttons up to date
         if (page == Page.PupsMet) RefreshAdoptButtons();
+
+        // Backup for the Back buttons on Your Matches: works even if an invisible object lies on top of them
+        if (page == Page.PupsMet && PetUtils.ReadPointer(out Vector2 pos, out bool down, out _, out bool up))
+        {
+            if (down) backPressPos = pos;
+            if (up && (pos - backPressPos).magnitude < 40f && (TappedOn(pupsMetBackButton, pos) || TappedOnAny(morePupsMetBackButtons, pos)))
+            {
+                Debug.Log("[AppFlow] Back on Your Matches -> Home");
+                ShowPage(Page.Home);
+            }
+        }
+    }
+
+    Vector2 backPressPos;
+
+    static bool TappedOn(Button b, Vector2 pos)
+    {
+        if (b == null || !b.gameObject.activeInHierarchy) return false;
+        return RectTransformUtility.RectangleContainsScreenPoint(b.transform as RectTransform, pos, null);
+    }
+
+    static bool TappedOnAny(Button[] list, Vector2 pos)
+    {
+        if (list == null) return false;
+        foreach (var b in list) if (TappedOn(b, pos)) return true;
+        return false;
     }
 
     // ------------------------------------------------------------------ sign up / sign in
@@ -434,26 +472,45 @@ public class AppFlow : MonoBehaviour
         if (page == Page.PupsMet) { if (pupsMetList != null) pupsMetList.Rerender(); RefreshAdoptButtons(); }
     }
 
-    void UpdateCounter()
+    void UpdateCounter() { UpdateCounter(true); }
+
+    // Called by PupButtons when Life size starts / ends.
+    public void RefreshCounter() { UpdateCounter(false); }
+
+    public bool IsCounterObject(GameObject g)
+    {
+        return g != null && (g == counterGroup || g == allPupsMetPanel ||
+                             (allPupsMetButton != null && g == allPupsMetButton.gameObject));
+    }
+
+    void UpdateCounter(bool bounce)
     {
         bool all = AllPupsMet;
-        // The counter stays and becomes the "All pups met!" button at 4/4
-        // (the separate All Pups Met Button is only used if the counter is missing).
-        bool useCounter = counterGroup != null;
-        if (counterGroup != null) counterGroup.SetActive(true);
-        if (allPupsMetButton != null) allPupsMetButton.gameObject.SetActive(all && !useCounter);
-        if (counterText != null)
-            counterText.text = all ? allMetCounterText : string.Format(counterFormat, friends.Count, pupNames.Length);
+        bool life = PupButtons.Instance != null && PupButtons.Instance.InLifeSize;
+        // Your own "All pups met" panel (or button) if you have one; otherwise the counter changes its text.
+        bool ownPanel = allPupsMetPanel != null || allPupsMetButton != null;
 
-        // only the counter's own background catches taps, and only at 4/4 (so it never blocks Back before that)
+        GameObject show = (all && ownPanel)
+            ? (allPupsMetPanel != null ? allPupsMetPanel : allPupsMetButton.gameObject)
+            : counterGroup;
+
+        if (counterGroup != null) counterGroup.SetActive(!life && show == counterGroup);
+        if (allPupsMetPanel != null) allPupsMetPanel.SetActive(!life && show == allPupsMetPanel);
+        if (allPupsMetButton != null) allPupsMetButton.gameObject.SetActive(!life && show == allPupsMetButton.gameObject);
+
+        if (counterText != null)
+            counterText.text = (all && !ownPanel) ? allMetCounterText : string.Format(counterFormat, friends.Count, pupNames.Length);
+
+        // the counter only catches taps when it is the "All pups met" button (so it never blocks Back before that)
         if (counterGroup != null)
         {
+            bool tappable = all && !ownPanel;
             var bg = counterGroup.GetComponent<Graphic>();
-            if (bg != null) bg.raycastTarget = all;
-            else if (counterText != null) counterText.raycastTarget = all;
-            StartCoroutine(Punch(counterGroup.transform));
+            if (bg != null) bg.raycastTarget = tappable;
+            else if (counterText != null) counterText.raycastTarget = tappable;
         }
-        else if (all && allPupsMetButton != null) StartCoroutine(Punch(allPupsMetButton.transform));
+
+        if (bounce && show != null && !life) StartCoroutine(Punch(show.transform));
     }
 
     // ------------------------------------------------------------------ pups you've met + adopt
