@@ -61,6 +61,8 @@ public class AppFlow : MonoBehaviour
     public string counterFormat = "Pup friends: {0}/{1}";
     [Tooltip("'All pups met! Tap to adopt your favourite!' button (shown at 4/4).")]
     public Button allPupsMetButton;
+    [Tooltip("At 4/4 the counter itself changes to this text and can be tapped to go to Your Matches.")]
+    public string allMetCounterText = "All pups met! Tap to adopt your favourite!";
 
     [Header("9. Pups you've met (your YourMatches panel)")]
     public GameObject pupsMetPanel;
@@ -72,6 +74,10 @@ public class AppFlow : MonoBehaviour
     public string adoptButtonName = "AdoptButton";
     [Tooltip("Optional text: 'Play with all 4 pups to unlock adoption'. Hidden once you can adopt.")]
     public GameObject lockedHint;
+    [Tooltip("Optional: the title text on Your Matches ('Puppies you have played with'). Changes at 4/4.")]
+    public TMP_Text pupsMetTitle;
+    public string pupsMetTitleAllMet = "Tap your favourite pup to adopt them!";
+    string pupsMetTitleNormal;
 
     [Header("10. Congrats")]
     public GameObject congratsPanel;
@@ -86,6 +92,11 @@ public class AppFlow : MonoBehaviour
         "2. Book a collection slot at Pawsibly Yours within 7 days.\n" +
         "3. Bring your IC and the confirmation email.\n" +
         "4. Bring a leash or carrier for {dog}'s ride home.";
+    [Tooltip("Optional: an Image on the Congrats page that shows the adopted pup.")]
+    public Image adoptedImage;
+    [Tooltip("Pup pictures for the Congrats page. Each picture's name must contain the pup's name (e.g. 'Lucky').")]
+    public Sprite[] adoptedSprites;
+    [Tooltip("The Log out button on the Congrats page: signs out and goes back to the sign-in page.")]
     public Button backToStartButton;
 
     [Header("Pups (must match the prefab / card names)")]
@@ -114,6 +125,8 @@ public class AppFlow : MonoBehaviour
     readonly Dictionary<Transform, Vector3> normalScale = new Dictionary<Transform, Vector3>();
     Page pupsMetBackTo = Page.Home;
     readonly HashSet<string> friends = new HashSet<string>();
+    readonly List<string> friendOrder = new List<string>();   // pup friends in the order you played with them
+    public IReadOnlyList<string> FriendOrder => friendOrder;
     readonly HashSet<Button> wiredAdoptButtons = new HashSet<Button>();
     readonly HashSet<Transform> wiredCards = new HashSet<Transform>();
     string adopted;
@@ -173,6 +186,16 @@ public class AppFlow : MonoBehaviour
         Remember(counterGroup != null ? counterGroup.transform : null);
         Remember(allPupsMetButton != null ? allPupsMetButton.transform : null);
         Remember(popup != null ? popup.transform : null);
+
+        if (pupsMetTitle != null) pupsMetTitleNormal = pupsMetTitle.text;
+
+        // At 4/4, tapping the counter opens Your Matches
+        if (counterGroup != null)
+        {
+            var relay = counterGroup.GetComponent<AboutTapRelay>();
+            if (relay == null) relay = counterGroup.AddComponent<AboutTapRelay>();
+            relay.OnTapped = () => { if (AllPupsMet && page == Page.Scan) OpenPupsMet(Page.Scan); };
+        }
 
         // The counter and the see-through scanning page must not swallow taps
         // (they were covering the Back button and blocking tap / swipe / hold on the pups).
@@ -329,7 +352,7 @@ public class AppFlow : MonoBehaviour
     void OnLoggedIn(FirebaseUser user)
     {
         if (!OnAuthPage) return;
-        friends.Clear();               // a new user: start from what Firebase has for them
+        friends.Clear(); friendOrder.Clear();               // a new user: start from what Firebase has for them
         LoadFriendsFromFirebase();
         StartTutorials(Page.Home);
     }
@@ -367,6 +390,7 @@ public class AppFlow : MonoBehaviour
         if (page != Page.Scan || adopted != null) return;
         string pup = PetUtils.DogNameOf(dog, pupNames);
         if (string.IsNullOrEmpty(pup) || !friends.Add(pup)) return;
+        friendOrder.Add(pup);
         clearingFriends = false;
 
         // save to Firebase (the counter updates straight away; Firebase confirms a moment later)
@@ -404,7 +428,7 @@ public class AppFlow : MonoBehaviour
         {
             // match "bao" / "Bao" to "Bao"
             foreach (var pup in pupNames)
-                if (string.Equals(pup, n.Trim(), System.StringComparison.OrdinalIgnoreCase)) friends.Add(pup);
+                if (string.Equals(pup, n.Trim(), System.StringComparison.OrdinalIgnoreCase) && friends.Add(pup)) friendOrder.Add(pup);
         }
         if (page == Page.Scan && (friends.Count > 0 || wasAll != AllPupsMet)) UpdateCounter();
         if (page == Page.PupsMet) { if (pupsMetList != null) pupsMetList.Rerender(); RefreshAdoptButtons(); }
@@ -413,11 +437,23 @@ public class AppFlow : MonoBehaviour
     void UpdateCounter()
     {
         bool all = AllPupsMet;
-        if (counterGroup != null) counterGroup.SetActive(!all);
-        if (allPupsMetButton != null) allPupsMetButton.gameObject.SetActive(all);
-        if (counterText != null) counterText.text = string.Format(counterFormat, friends.Count, pupNames.Length);
-        if (counterGroup != null && !all) StartCoroutine(Punch(counterGroup.transform));
-        if (all && allPupsMetButton != null) StartCoroutine(Punch(allPupsMetButton.transform));
+        // The counter stays and becomes the "All pups met!" button at 4/4
+        // (the separate All Pups Met Button is only used if the counter is missing).
+        bool useCounter = counterGroup != null;
+        if (counterGroup != null) counterGroup.SetActive(true);
+        if (allPupsMetButton != null) allPupsMetButton.gameObject.SetActive(all && !useCounter);
+        if (counterText != null)
+            counterText.text = all ? allMetCounterText : string.Format(counterFormat, friends.Count, pupNames.Length);
+
+        // only the counter's own background catches taps, and only at 4/4 (so it never blocks Back before that)
+        if (counterGroup != null)
+        {
+            var bg = counterGroup.GetComponent<Graphic>();
+            if (bg != null) bg.raycastTarget = all;
+            else if (counterText != null) counterText.raycastTarget = all;
+            StartCoroutine(Punch(counterGroup.transform));
+        }
+        else if (all && allPupsMetButton != null) StartCoroutine(Punch(allPupsMetButton.transform));
     }
 
     // ------------------------------------------------------------------ pups you've met + adopt
@@ -433,6 +469,11 @@ public class AppFlow : MonoBehaviour
         if (pupsMetList == null || pupsMetList.cardsParentTransform == null) return;
         bool canAdopt = AllPupsMet && adopted == null;
         if (lockedHint != null) lockedHint.SetActive(!canAdopt);
+        if (pupsMetTitle != null && pupsMetTitleNormal != null)
+        {
+            string want = canAdopt ? pupsMetTitleAllMet : pupsMetTitleNormal;
+            if (pupsMetTitle.text != want) pupsMetTitle.text = want;
+        }
 
         Transform cards = pupsMetList.cardsParentTransform;
         for (int i = 0; i < cards.childCount; i++)
@@ -449,7 +490,12 @@ public class AppFlow : MonoBehaviour
                     if (img != null) img.raycastTarget = true;
                     var relay = card.gameObject.GetComponent<AboutTapRelay>();
                     if (relay == null) relay = card.gameObject.AddComponent<AboutTapRelay>();
-                    relay.OnTapped = () => { if (AllPupsMet && adopted == null) AdoptSlot(cardSlot); };
+                    string cardPup = YourMatches.PupOf(card.name);   // card named "Lucky" adopts Lucky
+                    relay.OnTapped = () =>
+                    {
+                        if (!AllPupsMet || adopted != null) return;
+                        if (cardPup != null) Adopt(cardPup); else AdoptSlot(cardSlot);
+                    };
                 }
                 continue;
             }
@@ -488,20 +534,39 @@ public class AppFlow : MonoBehaviour
 
         if (adoptedText != null) adoptedText.text = "You adopted " + pup + "!";
         if (instructionsText != null) instructionsText.text = instructions.Replace("{dog}", pup);
+        if (adoptedImage != null)
+        {
+            Sprite pic = FindSprite(adoptedSprites, pup);
+            if (pic != null) { adoptedImage.sprite = pic; adoptedImage.preserveAspect = true; }
+            else Debug.LogWarning("[AppFlow] No picture with '" + pup + "' in its name in Adopted Sprites.");
+        }
         ShowPage(Page.Congrats);
     }
 
     // Back to Start: new round on the Home page (still logged in).
+    static Sprite FindSprite(Sprite[] list, string pup)
+    {
+        if (list == null || string.IsNullOrEmpty(pup)) return null;
+        string p = pup.Trim().ToLowerInvariant();
+        foreach (var sp in list)
+            if (sp != null && sp.name.ToLowerInvariant().Contains(p)) return sp;
+        return null;
+    }
+
+    // Log out (the button on the Congrats page): signs out of Firebase and goes back to the sign-in page.
+    // The account's data in Firebase is kept.
     public void BackToStart()
     {
-        friends.Clear();
-        if (DatabaseManager.Instance != null)
-        {
-            clearingFriends = true;
-            DatabaseManager.Instance.ClearPupFriends();
-        }
+        friends.Clear(); friendOrder.Clear();
         adopted = null;
-        ShowPage(Page.Home);
+        clearingFriends = false;
+
+        var auth = FindAnyObjectByType<AuthManager>();
+        if (auth != null) auth.SignOut();
+        else FirebaseAuth.DefaultInstance.SignOut();
+
+        ShowPage(signInPanel != null ? Page.SignIn : Page.SignUp);
+        if (signInMessage != null) signInMessage.text = "Logged out.\nSign in or sign up to adopt again";
     }
 
     // ------------------------------------------------------------------ popup, sound, bounce

@@ -48,6 +48,8 @@ public class DogPlaytime : MonoBehaviour
 
     void Update()
     {
+        // pups only play (and make sounds) while you're on the scanning page
+        if (AppFlow.Instance != null && !AppFlow.Instance.IsScanning) return;
         PetUtils.FindDogs(imageManager, dogNames, dogs);
 
         bool log = logDistances && dogs.Count > 1 && Time.time >= nextLog;

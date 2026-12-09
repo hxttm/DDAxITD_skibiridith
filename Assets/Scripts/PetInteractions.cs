@@ -215,6 +215,17 @@ public class PetInteractions : MonoBehaviour
 
     void HandlePointer()
     {
+        // Only on the scanning page (not through Home, Your Matches, tutorials...)
+        if (AppFlow.Instance != null && !AppFlow.Instance.IsScanning)
+        {
+            if (holding && pressDog != null)
+            {
+                Animator a = pressDog.GetComponentInChildren<Animator>();
+                if (a != null) released.Add(a);   // let a sitting pup stand up again
+            }
+            pressing = false; holding = false; pressDog = null;
+            return;
+        }
         if (!ReadPointer(out Vector2 pos, out bool down, out bool held, out bool up)) return;
 
         if (down)

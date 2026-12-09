@@ -34,6 +34,7 @@ public class DatabaseManager : MonoBehaviour
 {
     public static DatabaseManager Instance { get; private set; }
     public static event Action<List<PetRecord>> OnMatchesLoaded;
+    // Pup friends = pups the player has PLAYED with (users/{uid}/pupFriends). Used by AppFlow's counter.
     public static event Action<List<string>> OnPupFriendsLoaded;
 
     [Header("Firebase Database Path")]
@@ -41,15 +42,14 @@ public class DatabaseManager : MonoBehaviour
     public string databaseUrl = "";
 
     public int CurrentMatchCount { get; private set; }
+    public int PupFriendCount { get; private set; }
 
     private DatabaseReference dbRoot;
     private FirebaseAuth auth;
     private bool isInitialized;
-    private FirebaseUser queuedUserToSync;
 
     private readonly object lockObj = new object();
     private List<PetRecord> pendingMatchesToInvoke;
-    private List<string> pendingPupFriendsToInvoke;
 
     private void Awake()
     {
@@ -63,21 +63,9 @@ public class DatabaseManager : MonoBehaviour
         InitializeFirebase();
     }
 
-    private void OnEnable()
-    {
-        AuthManager.OnUserAuthenticated += HandleUserAuthenticated;
-    }
-
-    private void OnDisable()
-    {
-        AuthManager.OnUserAuthenticated -= HandleUserAuthenticated;
-    }
-
     private void Update()
     {
         List<PetRecord> readyMatches = null;
-        List<string> readyPupFriends = null;
-
         lock (lockObj)
         {
             if (pendingMatchesToInvoke != null)
@@ -85,30 +73,18 @@ public class DatabaseManager : MonoBehaviour
                 readyMatches = pendingMatchesToInvoke;
                 pendingMatchesToInvoke = null;
             }
-
-            if (pendingPupFriendsToInvoke != null)
-            {
-                readyPupFriends = pendingPupFriendsToInvoke;
-                pendingPupFriendsToInvoke = null;
-            }
         }
 
-        if (!Application.isPlaying) return;
-
-        if (readyMatches != null)
+        if (readyMatches != null && Application.isPlaying)
         {
             CurrentMatchCount = readyMatches.Count;
             OnMatchesLoaded?.Invoke(readyMatches);
-        }
-
-        if (readyPupFriends != null)
-        {
-            OnPupFriendsLoaded?.Invoke(readyPupFriends);
         }
     }
 
     private void InitializeFirebase()
     {
+        // Shared with AuthManager so Firebase is only checked once, and the result comes back on Unity's main thread
         FirebaseInit.CheckDependencies().ContinueWithOnMainThread(task =>
         {
             if (task.Result != DependencyStatus.Available)
@@ -126,217 +102,98 @@ public class DatabaseManager : MonoBehaviour
             dbRoot = database.RootReference;
             isInitialized = true;
 
-            FirebaseUser userToSync = queuedUserToSync ?? auth.CurrentUser;
-            queuedUserToSync = null;
-
-            if (userToSync != null)
-            {
-                SyncUserProfile(userToSync);
-                RefreshAllUserData(userToSync.UserId);
-            }
-            else
-            {
-                RefreshCurrentUserMatches();
-            }
+            RefreshCurrentUserMatches();
+            LoadPupFriends();
         });
     }
 
-    private void HandleUserAuthenticated(FirebaseUser user)
-    {
-        if (user == null) return;
+    // ------------------------------------------------------------------ pup friends
 
-        if (!isInitialized || dbRoot == null)
+    // Saves users/{uid}/pupFriends/{pup} when the player plays with a pup for the first time.
+    public void RecordPupFriend(string petName)
+    {
+        string uid = auth?.CurrentUser?.UserId;
+        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid) || string.IsNullOrWhiteSpace(petName))
         {
-            queuedUserToSync = user;
+            Debug.LogWarning("DatabaseManager: Cannot save pup friend - Firebase not ready or user not signed in.");
             return;
         }
 
-        SyncUserProfile(user);
-        RefreshAllUserData(user.UserId);
+        string key = petName.Trim().ToLowerInvariant();
+        Dictionary<string, object> data = new Dictionary<string, object>
+        {
+            { "petId", key },
+            { "nickname", petName.Trim() },
+            { "friendedAt", ServerValue.Timestamp }
+        };
+
+        dbRoot.Child("users").Child(uid).Child("pupFriends").Child(key).SetValueAsync(data).ContinueWithOnMainThread(task =>
+        {
+            if (task.IsFaulted || task.IsCanceled)
+                Debug.LogWarning($"DatabaseManager: Failed to save pup friend '{petName}': {task.Exception}");
+            LoadPupFriends();
+        });
     }
 
-    private void RefreshAllUserData(string userId)
+    // Reads users/{uid}/pupFriends, updates users/{uid}/pupFriendCount and raises OnPupFriendsLoaded.
+    public void LoadPupFriends()
     {
-        LoadUserMatches(userId);
-        LoadPupFriends();
-    }
+        string uid = auth?.CurrentUser?.UserId;
+        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid)) return;
 
-    public void SyncUserProfile(FirebaseUser user)
-    {
-        if (user == null || string.IsNullOrEmpty(user.UserId) || !isInitialized || dbRoot == null)
-            return;
-
-        DatabaseReference userRef = dbRoot.Child("users").Child(user.UserId);
-        Dictionary<string, object> profileUpdates = new Dictionary<string, object>();
-
-        if (!string.IsNullOrWhiteSpace(user.Email))
-        {
-            profileUpdates["email"] = user.Email;
-        }
-
-        string lastLoginIso = GetLastLoginIsoString(user);
-        if (!string.IsNullOrEmpty(lastLoginIso))
-        {
-            profileUpdates["lastLogin"] = lastLoginIso;
-        }
-
-        if (profileUpdates.Count == 0) return;
-
-        userRef.UpdateChildrenAsync(profileUpdates).ContinueWithOnMainThread(task =>
+        DatabaseReference userRef = dbRoot.Child("users").Child(uid);
+        // oldest friend first (the order you played with them)
+        userRef.Child("pupFriends").OrderByChild("friendedAt").GetValueAsync().ContinueWithOnMainThread(task =>
         {
             if (task.IsFaulted || task.IsCanceled)
             {
-                Debug.LogWarning($"DatabaseManager: Failed to sync profile for {user.UserId}: {task.Exception}");
+                Debug.LogWarning($"DatabaseManager: Failed to load pup friends: {task.Exception}");
+                return;
             }
+
+            List<string> names = new List<string>();
+            DataSnapshot snapshot = task.Result;
+            if (snapshot != null && snapshot.Exists)
+            {
+                foreach (DataSnapshot pupSnap in snapshot.Children)
+                {
+                    string nickname = pupSnap.Child("nickname").Value?.ToString();
+                    names.Add(string.IsNullOrWhiteSpace(nickname) ? pupSnap.Key : nickname);
+                }
+            }
+
+            PupFriendCount = names.Count;
+            userRef.Child("pupFriendCount").SetValueAsync(names.Count);
+            OnPupFriendsLoaded?.Invoke(names);
         });
     }
 
-    private string GetLastLoginIsoString(FirebaseUser user)
-        {
-            try
-            {
-                if (user?.Metadata != null)
-                {
-                    DateTime utcTime = user.Metadata.LastSignInTimestamp.ToUniversalTime();
-                    if (utcTime > DateTime.UnixEpoch)
-                    {
-                        return utcTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"DatabaseManager: Could not read LastSignInTimestamp: {ex.Message}");
-            }
+    // Back to Start: a new round, so the pup friends list is emptied (adoptions are kept).
+    public void ClearPupFriends()
+    {
+        string uid = auth?.CurrentUser?.UserId;
+        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid)) return;
 
-            return DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
-        }
-        
+        DatabaseReference userRef = dbRoot.Child("users").Child(uid);
+        userRef.Child("pupFriends").RemoveValueAsync().ContinueWithOnMainThread(task =>
+        {
+            if (task.IsFaulted || task.IsCanceled)
+                Debug.LogWarning($"DatabaseManager: Failed to clear pup friends: {task.Exception}");
+            LoadPupFriends();
+        });
+    }
+
     public void RefreshCurrentUserMatches()
     {
         string uid = auth?.CurrentUser?.UserId;
         if (string.IsNullOrEmpty(uid))
         {
             CurrentMatchCount = 0;
-            QueueMatchesInvoke(new List<PetRecord>());
+            UnityMainThreadDispatcherOrInvoke(new List<PetRecord>());
             return;
         }
 
         LoadUserMatches(uid);
-    }
-
-    // Called by AppFlow when a pup is interacted with during scanning
-    public void RecordPupFriend(string pupName)
-    {
-        string uid = auth?.CurrentUser?.UserId;
-        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid) || string.IsNullOrWhiteSpace(pupName))
-            return;
-
-        string cleanKey = pupName.Trim().ToLowerInvariant();
-        string displayName = pupName.Trim();
-
-        DatabaseReference userRef = dbRoot.Child("users").Child(uid);
-        userRef.Child("pupFriends").Child(cleanKey).SetValueAsync(displayName).ContinueWithOnMainThread(task =>
-        {
-            if (task.IsFaulted || task.IsCanceled)
-            {
-                Debug.LogWarning($"DatabaseManager: Failed to record pup friend '{displayName}': {task.Exception}");
-                return;
-            }
-
-            LoadPupFriends();
-        });
-
-        RecordSeenPuppy(cleanKey, nickname: displayName);
-    }
-
-    // Called by AppFlow to restore saved pup friends
-    public void LoadPupFriends()
-    {
-        string uid = auth?.CurrentUser?.UserId;
-        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid))
-        {
-            QueuePupFriendsInvoke(new List<string>());
-            return;
-        }
-
-        dbRoot.Child("users").Child(uid).Child("pupFriends").GetValueAsync().ContinueWithOnMainThread(task =>
-        {
-            List<string> names = new List<string>();
-
-            if (task.IsFaulted || task.IsCanceled)
-            {
-                Debug.LogWarning($"DatabaseManager: Failed to load pup friends for {uid}: {task.Exception}");
-                QueuePupFriendsInvoke(names);
-                return;
-            }
-
-            DataSnapshot snapshot = task.Result;
-            if (snapshot != null && snapshot.Exists)
-            {
-                foreach (DataSnapshot child in snapshot.Children)
-                {
-                    string val = child.Value?.ToString();
-                    if (!string.IsNullOrWhiteSpace(val))
-                        names.Add(val.Trim());
-                    else if (!string.IsNullOrWhiteSpace(child.Key))
-                        names.Add(child.Key.Trim());
-                }
-            }
-
-            QueuePupFriendsInvoke(names);
-        });
-    }
-
-    // Called by AppFlow.BackToStart() to reset progress for a new round
-    public void ClearPupFriends()
-    {
-        string uid = auth?.CurrentUser?.UserId;
-        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid))
-        {
-            CurrentMatchCount = 0;
-            QueuePupFriendsInvoke(new List<string>());
-            QueueMatchesInvoke(new List<PetRecord>());
-            return;
-        }
-
-        DatabaseReference userRef = dbRoot.Child("users").Child(uid);
-        userRef.Child("pupFriends").RemoveValueAsync();
-        userRef.Child("pets").RemoveValueAsync().ContinueWithOnMainThread(task =>
-        {
-            if (task.IsFaulted || task.IsCanceled)
-            {
-                Debug.LogWarning($"DatabaseManager: Failed to clear pup friends for {uid}: {task.Exception}");
-                return;
-            }
-
-            userRef.Child("matchCount").SetValueAsync(0);
-            CurrentMatchCount = 0;
-            QueuePupFriendsInvoke(new List<string>());
-            QueueMatchesInvoke(new List<PetRecord>());
-        });
-    }
-
-    // Called by AppFlow.Adopt() when the user adopts a pup
-    public void RecordAdoption(string pupName)
-    {
-        string uid = auth?.CurrentUser?.UserId;
-        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid) || string.IsNullOrWhiteSpace(pupName))
-            return;
-
-        Dictionary<string, object> adoptionData = new Dictionary<string, object>
-        {
-            { "adoptedPup", pupName.Trim() },
-            { "adoptedAt", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ") }
-        };
-
-        dbRoot.Child("users").Child(uid).Child("adoption").SetValueAsync(adoptionData).ContinueWithOnMainThread(task =>
-        {
-            if (task.IsFaulted || task.IsCanceled)
-            {
-                Debug.LogWarning($"DatabaseManager: Failed to record adoption for '{pupName}': {task.Exception}");
-            }
-        });
     }
 
     public void RecordSeenPuppy(string trackedKey, string breed = "", string nickname = "",
@@ -384,12 +241,39 @@ public class DatabaseManager : MonoBehaviour
         });
     }
 
+    // Saves the adopted pup under users/{uid}/adopted (called by AppFlow when the player adopts).
+    public void RecordAdoption(string petName)
+    {
+        string uid = auth?.CurrentUser?.UserId;
+        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid) || string.IsNullOrWhiteSpace(petName))
+        {
+            Debug.LogWarning("DatabaseManager: Cannot record adoption - Firebase not ready or user not signed in.");
+            return;
+        }
+
+        Dictionary<string, object> data = new Dictionary<string, object>
+        {
+            { "petId", petName.Trim().ToLowerInvariant() },
+            { "nickname", petName.Trim() },
+            { "status", "Pending collection" },
+            { "adoptedAt", ServerValue.Timestamp }
+        };
+
+        dbRoot.Child("users").Child(uid).Child("adopted").SetValueAsync(data).ContinueWithOnMainThread(task =>
+        {
+            if (task.IsFaulted || task.IsCanceled)
+                Debug.LogWarning($"DatabaseManager: Failed to save adoption of '{petName}': {task.Exception}");
+            else
+                Debug.Log($"DatabaseManager: Saved adoption of {petName}.");
+        });
+    }
+
     public void LoadUserMatches(string userId)
     {
         if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(userId))
         {
             CurrentMatchCount = 0;
-            QueueMatchesInvoke(new List<PetRecord>());
+            UnityMainThreadDispatcherOrInvoke(new List<PetRecord>());
             return;
         }
 
@@ -401,7 +285,7 @@ public class DatabaseManager : MonoBehaviour
             if (task.IsFaulted || task.IsCanceled)
             {
                 Debug.LogWarning($"DatabaseManager: Failed to load pets for {userId}: {task.Exception}");
-                QueueMatchesInvoke(results);
+                UnityMainThreadDispatcherOrInvoke(results);
                 return;
             }
 
@@ -426,26 +310,19 @@ public class DatabaseManager : MonoBehaviour
                 }
             }
 
+            // Write matchCount into Firebase Realtime Database JSON so it stays visible and synced
             userRef.Child("matchCount").SetValueAsync(results.Count);
-            QueueMatchesInvoke(results);
+
+            UnityMainThreadDispatcherOrInvoke(results);
         });
     }
 
-    private void QueueMatchesInvoke(List<PetRecord> results)
+    private void UnityMainThreadDispatcherOrInvoke(List<PetRecord> results)
     {
         if (results == null) return;
         lock (lockObj)
         {
             pendingMatchesToInvoke = results;
-        }
-    }
-
-    private void QueuePupFriendsInvoke(List<string> names)
-    {
-        if (names == null) return;
-        lock (lockObj)
-        {
-            pendingPupFriendsToInvoke = names;
         }
     }
 }

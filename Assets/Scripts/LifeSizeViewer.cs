@@ -16,6 +16,9 @@ public class LifeSizeViewer : MonoBehaviour
     public ARRaycastManager raycastManager;
     public ARPlaneManager planeManager;
     public Camera arCamera;
+    [Tooltip("Stops scanning cards while Life size is on, so only the life size pup is shown.")]
+    public ARTrackedImageManager imageManager;
+    public bool pauseCardScanning = true;
 
     [Header("Dog prefabs (the same 4 prefabs as in PetSpawner)")]
     public GameObject[] dogPrefabs;
@@ -46,6 +49,8 @@ public class LifeSizeViewer : MonoBehaviour
         if (planeManager == null) planeManager = GetComponent<ARPlaneManager>();
         if (planeManager == null) planeManager = FindAnyObjectByType<ARPlaneManager>();
         if (arCamera == null) arCamera = Camera.main;
+        if (imageManager == null) imageManager = GetComponent<ARTrackedImageManager>();
+        if (imageManager == null) imageManager = FindAnyObjectByType<ARTrackedImageManager>();
 
         sfx = gameObject.AddComponent<AudioSource>();
         sfx.playOnAwake = false;
@@ -76,6 +81,7 @@ public class LifeSizeViewer : MonoBehaviour
 
         DogName = dogName;
         IsActive = true;
+        PauseCards(true);
         placed = false;
         beganFrame = Time.frameCount;
         if (planeManager != null) planeManager.enabled = true;
@@ -93,6 +99,35 @@ public class LifeSizeViewer : MonoBehaviour
         placed = false;
         IsActive = false;
         DogName = null;
+        PauseCards(false);
+    }
+
+    // Life size: stop scanning cards and hide the pups standing on them. Back: scanning again.
+    bool cardsPaused;
+    readonly List<GameObject> hiddenCards = new List<GameObject>();
+
+    void PauseCards(bool pause)
+    {
+        if (!pauseCardScanning || imageManager == null || pause == cardsPaused) return;
+        cardsPaused = pause;
+        if (pause)
+        {
+            hiddenCards.Clear();
+            foreach (var img in imageManager.trackables)
+                if (img.gameObject.activeSelf) { img.gameObject.SetActive(false); hiddenCards.Add(img.gameObject); }
+            imageManager.enabled = false;
+        }
+        else
+        {
+            imageManager.enabled = true;
+            foreach (var g in hiddenCards) if (g != null) g.SetActive(true);
+            hiddenCards.Clear();
+        }
+    }
+
+    void OnDisable()
+    {
+        PauseCards(false);
     }
 
     void Update()
