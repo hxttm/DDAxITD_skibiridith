@@ -23,6 +23,12 @@ public class AuthManager : MonoBehaviour
     public TMP_Text statusText;
 
     public static event Action<FirebaseUser> OnUserAuthenticated;
+    // AppFlow listens to these two, so it knows exactly which button worked
+    // (no matter which page or which AuthManager it came from).
+    public static event Action<FirebaseUser> OnSignedUp;
+    public static event Action<FirebaseUser> OnLoggedIn;
+
+    private enum AuthKind { Remembered, SignedUp, LoggedIn }
 
     private FirebaseAuth auth;
     private bool isFirebaseReady = false;
@@ -51,6 +57,23 @@ public class AuthManager : MonoBehaviour
             if (signUpButton != null) signUpButton.interactable = true;
 
             SetStatus("Already have an account? Log in.\nNew here? Sign up.", false);
+
+            if (auth.CurrentUser != null)
+            {
+                FirebaseUser cachedUser = auth.CurrentUser;
+                cachedUser.ReloadAsync().ContinueWithOnMainThread(reloadTask =>
+                {
+                    if (reloadTask.IsFaulted || reloadTask.IsCanceled || auth.CurrentUser == null)
+                    {
+                        auth.SignOut();
+                        SetStatus("Already have an account? Log in.\nNew here? Sign up.", false);
+                    }
+                    else
+                    {
+                        HandleAuthSuccess(auth.CurrentUser, "Welcome back!", AuthKind.Remembered);
+                    }
+                });
+            }
         });
     }
 
@@ -78,7 +101,7 @@ public class AuthManager : MonoBehaviour
                     return;
                 }
 
-                HandleAuthSuccess(task.Result.User, "Account created! Welcome.");
+                HandleAuthSuccess(task.Result.User, "Account created! Welcome.", AuthKind.SignedUp);
             });
     }
 
@@ -106,11 +129,7 @@ public class AuthManager : MonoBehaviour
                     return;
                 }
 
-                FirebaseUser user = task.Result.User;
-                string greeting = IsReturningUser(user)
-                    ? "Welcome back!"
-                    : "Account created! Welcome.";
-                HandleAuthSuccess(user, greeting);
+                HandleAuthSuccess(task.Result.User, "Logged in successfully!", AuthKind.LoggedIn);
             });
     }
 
@@ -121,8 +140,12 @@ public class AuthManager : MonoBehaviour
             auth.SignOut();
         }
 
-        if (mainAppPanel != null) mainAppPanel.SetActive(false);
-        if (authPanel != null) authPanel.SetActive(true);
+        // AppFlow switches the pages when it's in the scene
+        if (AppFlow.Instance == null)
+        {
+            if (mainAppPanel != null) mainAppPanel.SetActive(false);
+            if (authPanel != null) authPanel.SetActive(true);
+        }
         if (passwordInput != null) passwordInput.text = "";
 
         SetStatus("Already have an account? Log in.\nNew here? Sign up.", false);
@@ -131,15 +154,6 @@ public class AuthManager : MonoBehaviour
     public string GetCurrentUserId()
     {
         return auth?.CurrentUser?.UserId ?? "";
-    }
-
-    private bool IsReturningUser(FirebaseUser user)
-    {
-        if (user?.Metadata == null) return false;
-
-        DateTime created = user.Metadata.CreationTimestamp;
-        DateTime lastSignIn = user.Metadata.LastSignInTimestamp;
-        return (lastSignIn - created).TotalSeconds > 5;
     }
 
     private bool ValidateInputs(out string email, out string password)
@@ -170,15 +184,22 @@ public class AuthManager : MonoBehaviour
         return true;
     }
 
-    private void HandleAuthSuccess(FirebaseUser user, string message)
+    private void HandleAuthSuccess(FirebaseUser user, string message, AuthKind kind)
     {
         SetStatus(message, false);
-        Debug.Log($"Authenticated User UID: {user.UserId} | Email: {user.Email}");
+        Debug.Log($"Authenticated User UID: {user.UserId} | Email: {user.Email} ({kind})");
 
-        if (authPanel != null) authPanel.SetActive(false);
-        if (mainAppPanel != null) mainAppPanel.SetActive(true);
+        // When AppFlow is in the scene it decides which page comes next.
+        // Switching panels here as well made two scripts fight (and could flash the camera).
+        if (AppFlow.Instance == null)
+        {
+            if (authPanel != null) authPanel.SetActive(false);
+            if (mainAppPanel != null) mainAppPanel.SetActive(true);
+        }
 
         OnUserAuthenticated?.Invoke(user);
+        if (kind == AuthKind.SignedUp) OnSignedUp?.Invoke(user);
+        else if (kind == AuthKind.LoggedIn) OnLoggedIn?.Invoke(user);
     }
 
     private void SetBusy(bool busy, string message)

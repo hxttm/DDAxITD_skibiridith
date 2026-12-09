@@ -77,7 +77,7 @@ public class PetInteractions : MonoBehaviour
     public float holdTime = 0.5f;
     [Tooltip("Drag at least this many pixels to count as a swipe.")]
     public float minSwipeDistance = 60f;
-    [Tooltip("Ignore presses on UI buttons.")]
+    [Tooltip("Ignore presses that start on a UI button (the see-through page behind the buttons does not count).")]
     public bool ignoreTapsOnUI = true;
 
     // ---------------------------------------------------------------------
@@ -219,7 +219,9 @@ public class PetInteractions : MonoBehaviour
 
         if (down)
         {
-            if (ignoreTapsOnUI && EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            // Only presses on BUTTONS are ignored. (Before, the see-through scanning page itself
+            // counted as "UI", so every tap, swipe and hold on a dog was thrown away.)
+            if (ignoreTapsOnUI && PetUtils.PointerOverButton(pos))
                 return;
 
             pressing = true;
@@ -324,6 +326,9 @@ public class PetInteractions : MonoBehaviour
         if (a != null && running.ContainsKey(a)) released.Add(a);
     }
 
+    // The dog's card went out of view (PetSpawner hides the dog): stop animating it, no warnings.
+    static bool Live(Animator a) => a != null && a.isActiveAndEnabled;
+
     IEnumerator PlayGesture(Animator anim, string dogName, GestureAnimation g, bool untilReleased)
     {
         // 1. Start part (played once)
@@ -332,7 +337,7 @@ public class PetInteractions : MonoBehaviour
 
         // 2. Loop part (for some seconds, or while the finger is held down)
         int loop = StateHash(anim, dogName, g.loopState);
-        if (loop != 0 && anim != null)
+        if (loop != 0 && Live(anim))
         {
             if (!IsIn(anim, loop)) anim.CrossFadeInFixedTime(loop, blendTime, 0);
             yield return null; // let the Animator start the blend
@@ -340,7 +345,7 @@ public class PetInteractions : MonoBehaviour
             float t = Time.deltaTime;
             int restarts = 0;
             bool everEntered = false;
-            while (anim != null)
+            while (Live(anim))
             {
                 AnimatorStateInfo cur = anim.GetCurrentAnimatorStateInfo(0);
                 bool transitioning = anim.IsInTransition(0);
@@ -377,16 +382,16 @@ public class PetInteractions : MonoBehaviour
         }
         else if (untilReleased)
         {
-            while (anim != null && !released.Contains(anim)) yield return null;
+            while (Live(anim) && !released.Contains(anim)) yield return null;
         }
 
         // 3. End part (played once)
         int end = StateHash(anim, dogName, g.endState);
-        if (end != 0 && anim != null) yield return PlayOnce(anim, end);
+        if (end != 0 && Live(anim)) yield return PlayOnce(anim, end);
 
         // 4. Back to idle
         int idle = StateHash(anim, dogName, idleState);
-        if (idle != 0 && anim != null) anim.CrossFadeInFixedTime(idle, blendTime, 0);
+        if (idle != 0 && Live(anim)) anim.CrossFadeInFixedTime(idle, blendTime, 0);
 
         if (anim != null)
         {
@@ -399,18 +404,18 @@ public class PetInteractions : MonoBehaviour
     IEnumerator PlayOnce(Animator anim, int hash)
     {
         if (anim == null) yield break;
-        if (!IsIn(anim, hash)) anim.CrossFadeInFixedTime(hash, blendTime, 0);
+        if (Live(anim) && !IsIn(anim, hash)) anim.CrossFadeInFixedTime(hash, blendTime, 0);
 
         // wait until the animator is really in the state (max 1 s)
         float waited = 0f;
-        while (anim != null && anim.GetCurrentAnimatorStateInfo(0).shortNameHash != hash && waited < 1f)
+        while (Live(anim) && anim.GetCurrentAnimatorStateInfo(0).shortNameHash != hash && waited < 1f)
         {
             waited += Time.deltaTime;
             yield return null;
         }
 
         // wait until it finishes (or the Animator moves on by itself)
-        while (anim != null)
+        while (Live(anim))
         {
             AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(0);
             if (info.shortNameHash != hash || info.normalizedTime >= 0.95f) break;

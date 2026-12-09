@@ -58,7 +58,6 @@ public class YourMatches : MonoBehaviour
     private void OnDisable()
     {
         DatabaseManager.OnMatchesLoaded -= RenderMatches;
-        currentPetList.Clear();
     }
 
     public void RequestLatestMatches()
@@ -76,9 +75,30 @@ public class YourMatches : MonoBehaviour
         }
     }
 
+    private List<PetRecord> allScannedPets = new List<PetRecord>();
+
+    // Shows the list again (AppFlow calls this when your pup friends change).
+    public void Rerender()
+    {
+        RenderMatches(allScannedPets);
+    }
+
     public void RenderMatches(List<PetRecord> pets)
     {
-        currentPetList = pets ?? new List<PetRecord>();
+        allScannedPets = pets ?? new List<PetRecord>();
+
+        // Only the pups you've PLAYED with (your pup friends), not every pup the camera scanned.
+        // (In the XR Simulation room all 4 cards get scanned at once, so they all showed up.)
+        currentPetList = new List<PetRecord>();
+        var seen = new HashSet<string>();
+        foreach (var pet in allScannedPets)
+        {
+            if (pet == null) continue;
+            string name = string.IsNullOrWhiteSpace(pet.nickname) ? pet.petId : pet.nickname;
+            bool friend = AppFlow.Instance == null
+                || AppFlow.Instance.IsFriend(pet.nickname) || AppFlow.Instance.IsFriend(pet.petId);
+            if (friend && seen.Add((name ?? "").Trim().ToLowerInvariant())) currentPetList.Add(pet);
+        }
         int matchCount = currentPetList.Count;
         int effectiveMax = Mathf.Max(1, maxMatches);
         bool hasAnyMatches = matchCount > 0;
@@ -133,36 +153,6 @@ public class YourMatches : MonoBehaviour
                 cardSlot.gameObject.SetActive(false);
             }
         }
-    }
-
-    public Sprite GetSpriteForPupName(string pupName)
-    {
-        if (string.IsNullOrWhiteSpace(pupName)) return defaultDogSprite;
-
-        string target = pupName.Trim().ToLowerInvariant();
-        foreach (PetRecord pet in currentPetList)
-        {
-            if (pet == null) continue;
-            string id = (pet.petId ?? "").Trim().ToLowerInvariant();
-            string nick = (pet.nickname ?? "").Trim().ToLowerInvariant();
-            if (id == target || nick == target)
-            {
-                return FindSpriteForPet(pet);
-            }
-        }
-
-        foreach (DogMatchArt item in dogArtList)
-        {
-            string key = (item.matchKey ?? "").Trim().ToLowerInvariant();
-            if (string.IsNullOrEmpty(key) || item.dogSprite == null) continue;
-
-            if (key == target || target.Contains(key) || key.Contains(target))
-            {
-                return item.dogSprite;
-            }
-        }
-
-        return defaultDogSprite;
     }
 
     private string FormatMatchCount(int current, int total)

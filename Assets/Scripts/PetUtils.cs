@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -94,8 +95,52 @@ public static class PetUtils
 #endif
     }
 
+    // True if the finger / mouse is on something you can press (a Button, the About button, the card).
+    // A see-through page (like the scanning panel) does NOT count, so taps go through it to the dogs.
     public static bool PointerOverUI()
     {
-        return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        if (!ReadPointer(out Vector2 pos, out _, out _, out _)) return false;
+        return PointerOverButton(pos);
+    }
+
+    static readonly List<RaycastResult> uiHits = new List<RaycastResult>();
+
+    public static bool PointerOverButton(Vector2 screenPos)
+    {
+        var es = EventSystem.current;
+        if (es == null) return false;
+        var data = new PointerEventData(es) { position = screenPos };
+        uiHits.Clear();
+        es.RaycastAll(data, uiHits);
+        foreach (var hit in uiHits)
+        {
+            if (hit.gameObject == null) continue;
+            if (hit.gameObject.GetComponentInParent<Selectable>() != null) return true;
+            if (hit.gameObject.GetComponentInParent<IPointerClickHandler>() != null) return true;
+        }
+        return false;
+    }
+
+    // Dogs on cards that are on screen right now (the Life size dog is not included).
+    public static void FindVisibleDogs(ARTrackedImageManager imageManager, string[] names, Camera cam, List<Transform> result)
+    {
+        result.Clear();
+        if (imageManager == null) return;
+        foreach (var image in imageManager.trackables)
+        {
+            foreach (Transform child in image.transform)
+            {
+                if (!child.gameObject.activeInHierarchy || DogNameOf(child, names) == null) continue;
+                if (cam != null && !OnScreen(cam, child)) continue;
+                result.Add(child);
+            }
+        }
+    }
+
+    public static bool OnScreen(Camera cam, Transform dog)
+    {
+        Vector3 p = TryGetBounds(dog, out Bounds b) ? b.center : dog.position;
+        Vector3 vp = cam.WorldToViewportPoint(p);
+        return vp.z > 0f && vp.x > -0.05f && vp.x < 1.05f && vp.y > -0.05f && vp.y < 1.05f;
     }
 }

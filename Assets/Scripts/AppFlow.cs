@@ -4,14 +4,29 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Firebase.Auth;
-
+ 
+// AppFlow
+// Links all your existing screens (panels) into one flow:
+//   Splash -> Sign Up -> Sign In -> Tutorial 1 -> 2 -> 3 -> 4 (as many as you add) -> Home
+//   The ? button on the scanning page shows the tutorials again, then goes back to scanning.
+//   Home: Meet the pups -> Scanning page     Pup friends -> Pups you've met
+//   Scanning page: "Pup friends: 1/4" live counter (goes up when you play with a new pup)
+//                  4/4 -> "All pups met! Tap to adopt your favourite!" -> Pups you've met
+//   Pups you've met: Adopt a pup -> Congrats page + collection instructions -> Back to Start (Home)
+//
+// The Pup friends counter is saved in Firebase (users/{uid}/pupFriends) through DatabaseManager,
+// and loaded back from Firebase after sign-in and whenever you open Home, Scanning or Pups you've met.
+//
+// Put this on an empty GameObject called "AppFlow" and drag your panels and buttons into the slots.
+// Buttons are linked by this script, so you DON'T add OnClick events for them
+// (except Sign Up / Log In, which stay linked to AuthManager as before).
 public class AppFlow : MonoBehaviour
 {
     public static AppFlow Instance { get; private set; }
-
+ 
     [Header("1. Splash (SplashScreen hides it when it's done)")]
     public GameObject splashPanel;
-
+ 
     [Header("2-3. Sign up / Sign in")]
     public GameObject signUpPanel;
     public GameObject signInPanel;
@@ -25,18 +40,18 @@ public class AppFlow : MonoBehaviour
     public Button goToSignUpButton;
     [Tooltip("Optional text on the sign-in page, shows 'Account created! Please sign in.'")]
     public TMP_Text signInMessage;
-
-    [Header("4-6. Tutorials (in order)")]
+ 
+    [Header("4-7. Tutorials (in order, any number of pages)")]
     public GameObject[] tutorialPanels;
     [Tooltip("The Next button on each tutorial page (same order). The last one is 'Get Started'.")]
     public Button[] tutorialNextButtons;
     public Button tutorialSkipButton;
-
+ 
     [Header("7. Home")]
     public GameObject homePanel;
     public Button meetThePupsButton;
     public Button pupFriendsButton;
-
+ 
     [Header("8. Scanning page")]
     public GameObject scanPanel;
     public Button scanBackButton;
@@ -46,22 +61,20 @@ public class AppFlow : MonoBehaviour
     public string counterFormat = "Pup friends: {0}/{1}";
     [Tooltip("'All pups met! Tap to adopt your favourite!' button (shown at 4/4).")]
     public Button allPupsMetButton;
-
+ 
     [Header("9. Pups you've met (your YourMatches panel)")]
     public GameObject pupsMetPanel;
     public Button pupsMetBackButton;
     public YourMatches pupsMetList;
-    [Tooltip("Name of the Adopt button inside each card slot.")]
+    [Tooltip("Optional: name of an Adopt button inside each card slot. If a card has none, tapping the card adopts that pup.")]
     public string adoptButtonName = "AdoptButton";
     [Tooltip("Optional text: 'Play with all 4 pups to unlock adoption'. Hidden once you can adopt.")]
     public GameObject lockedHint;
-
+ 
     [Header("10. Congrats")]
     public GameObject congratsPanel;
     [Tooltip("Optional: shows 'You adopted Pico!'")]
     public TMP_Text adoptedText;
-    [Tooltip("Optional: the UI Image on Congrats that displays the adopted pup's image/card.")]
-    public Image adoptedPupImage;
     [Tooltip("Optional: the collection instructions text.")]
     public TMP_Text instructionsText;
     [TextArea(5, 10)]
@@ -72,122 +85,192 @@ public class AppFlow : MonoBehaviour
         "3. Bring your IC and the confirmation email.\n" +
         "4. Bring a leash or carrier for {dog}'s ride home.";
     public Button backToStartButton;
-
+ 
     [Header("Pups (must match the prefab / card names)")]
     public string[] pupNames = { "Bao", "Lucky", "Pico", "Rex" };
-
+ 
     [Header("Popup (optional): a small panel with a TMP text")]
     public GameObject popup;
     public TMP_Text popupText;
     public float popupSeconds = 2f;
-
+ 
     [Header("Sounds (optional)")]
     public AudioClip friendSound;
     public AudioClip allMetSound;
     public AudioClip adoptSound;
-
+ 
     [Header("Testing")]
     [Tooltip("Tick to start on Home (skips splash, login and tutorials). Untick for the video.")]
     public bool skipToHome = false;
-
+ 
     // ------------------------------------------------------------------ state
-
+ 
     enum Page { Splash, SignUp, SignIn, Tutorial, Home, Scan, PupsMet, Congrats }
     Page page;
     int tutIndex;
-    bool waitingSignUp, waitingSignIn;
+    Page afterTutorial = Page.Home;   // Home after logging in, Scanning after pressing ?
+    readonly Dictionary<Transform, Vector3> normalScale = new Dictionary<Transform, Vector3>();
     Page pupsMetBackTo = Page.Home;
     readonly HashSet<string> friends = new HashSet<string>();
     readonly HashSet<Button> wiredAdoptButtons = new HashSet<Button>();
+    readonly HashSet<Transform> wiredCards = new HashSet<Transform>();
     string adopted;
     bool clearingFriends;   // waiting for Firebase to finish emptying the list after Back to Start
     AudioSource sfx;
     Coroutine popupRoutine;
-
+ 
     public int FriendCount => friends.Count;
+ 
+    // True if you've played with this pup ("Bao", "bao", "Bao(Clone)"...).
+    public bool IsFriend(string pupName)
+    {
+        if (string.IsNullOrWhiteSpace(pupName)) return false;
+        string n = pupName.Trim();
+        foreach (var f in friends)
+            if (n.StartsWith(f, System.StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
     public bool AllPupsMet => friends.Count >= pupNames.Length;
     public bool IsScanning => page == Page.Scan;
-
+ 
     // ------------------------------------------------------------------ setup
-
+ 
     void Awake()
     {
         Instance = this;
         sfx = gameObject.AddComponent<AudioSource>();
         sfx.playOnAwake = false;
         sfx.spatialBlend = 0f;
-
-        AuthManager.OnUserAuthenticated += OnAuthenticated;
+ 
+        AuthManager.OnSignedUp += OnSignedUp;
+        AuthManager.OnLoggedIn += OnLoggedIn;
         PetInteractions.DogInteracted += OnDogInteracted;
         DatabaseManager.OnPupFriendsLoaded += OnPupFriendsLoaded;
-
-        Hook(signUpButton, () => { waitingSignUp = true; waitingSignIn = false; });
-        Hook(signInButton, () => { waitingSignIn = true; waitingSignUp = false; });
+ 
         Hook(goToSignInButton, () => ShowPage(Page.SignIn));
         Hook(goToSignUpButton, () => ShowPage(Page.SignUp));
-
+ 
         if (tutorialNextButtons != null)
-            foreach (var b in tutorialNextButtons) Hook(b, NextTutorial);
-        Hook(tutorialSkipButton, () => ShowPage(Page.Home));
-
+        {
+            // hook each button once, even if the same Next button is used on several pages
+            var hooked = new HashSet<Button>();
+            foreach (var b in tutorialNextButtons) if (b != null && hooked.Add(b)) Hook(b, NextTutorial);
+        }
+        Hook(tutorialSkipButton, () => ShowPage(afterTutorial));
+ 
         Hook(meetThePupsButton, () => ShowPage(Page.Scan));
         Hook(pupFriendsButton, () => OpenPupsMet(Page.Home));
-        Hook(scanBackButton, () => ShowPage(Page.Home));
+        Hook(scanBackButton, ScanBack);
         Hook(allPupsMetButton, () => OpenPupsMet(Page.Scan));
-        Hook(pupsMetBackButton, () => ShowPage(pupsMetBackTo));
+        Hook(pupsMetBackButton, () => ShowPage(Page.Home));   // Back on Pups you've met always goes to Home
         Hook(backToStartButton, BackToStart);
+ 
+        // Remember each bouncing object's real size, so the bounce can't blow it up
+        Remember(counterGroup != null ? counterGroup.transform : null);
+        Remember(allPupsMetButton != null ? allPupsMetButton.transform : null);
+        Remember(popup != null ? popup.transform : null);
+ 
+        // The counter and the see-through scanning page must not swallow taps
+        // (they were covering the Back button and blocking tap / swipe / hold on the pups).
+        if (counterGroup != null)
+            foreach (var g in counterGroup.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;
+        if (scanPanel != null)
+        {
+            var bg = scanPanel.GetComponent<Graphic>();
+            if (bg != null) bg.raycastTarget = false;
+        }
     }
-
+ 
+    // Back on the scanning page: in Life size mode it goes back to scanning, otherwise to Home.
+    void ScanBack()
+    {
+        if (PupButtons.Instance != null && PupButtons.Instance.InLifeSize) PupButtons.Instance.EndLifeSize();
+        else ShowPage(Page.Home);
+    }
+ 
+    void Remember(Transform t)
+    {
+        if (t != null && !normalScale.ContainsKey(t)) normalScale[t] = t.localScale;
+    }
+ 
     void Start()
     {
         if (skipToHome) ShowPage(Page.Home);
         else if (splashPanel != null) ShowPage(Page.Splash);
         else ShowPage(Page.SignUp);
     }
-
+ 
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
-        AuthManager.OnUserAuthenticated -= OnAuthenticated;
+        AuthManager.OnSignedUp -= OnSignedUp;
+        AuthManager.OnLoggedIn -= OnLoggedIn;
         PetInteractions.DogInteracted -= OnDogInteracted;
         DatabaseManager.OnPupFriendsLoaded -= OnPupFriendsLoaded;
     }
-
+ 
     static void Hook(Button b, UnityEngine.Events.UnityAction action)
     {
         if (b != null) b.onClick.AddListener(action);
     }
-
+ 
     // ------------------------------------------------------------------ pages
-
+ 
     void ShowPage(Page p)
     {
         page = p;
-
-        GameObject target = null;
-        switch (p)
-        {
-            case Page.Splash: target = splashPanel; break;
-            case Page.SignUp: target = signUpPanel; break;
-            case Page.SignIn: target = signInPanel; break;
-            case Page.Tutorial: target = TutorialPanel(tutIndex); break;
-            case Page.Home: target = homePanel; break;
-            case Page.Scan: target = scanPanel; break;
-            case Page.PupsMet: target = pupsMetPanel; break;
-            case Page.Congrats: target = congratsPanel; break;
-        }
-
+ 
+        GameObject target = PanelFor(p);
+ 
+        // turn the new page on first, then the others off (never a frame with no page)
+        if (target != null) target.SetActive(true);
         foreach (var panel in AllPanels())
             if (panel != null && panel != target) panel.SetActive(false);
-        if (target != null) target.SetActive(true);
-        else Debug.LogWarning("[AppFlow] No panel set for " + p + ". Drag it into AppFlow.");
-
+        if (target == null) Debug.LogWarning("[AppFlow] No panel set for " + p + ". Drag it into AppFlow.");
+ 
+        // While the splash fades out, the Sign Up page already waits underneath it,
+        // so the camera never shows through between the splash and Sign Up.
+        if (p == Page.Splash && signUpPanel != null)
+        {
+            signUpPanel.SetActive(true);
+            if (splashPanel != null && splashPanel.transform.parent == signUpPanel.transform.parent)
+                splashPanel.transform.SetAsLastSibling();   // splash drawn on top
+        }
+ 
         if (p != Page.Scan && popup != null) popup.SetActive(false);
         if (p == Page.Home || p == Page.Scan || p == Page.PupsMet) LoadFriendsFromFirebase();
         if (p == Page.Scan) UpdateCounter();
-        if (p == Page.PupsMet) RefreshAdoptButtons();
+        if (p == Page.PupsMet) { if (pupsMetList != null) pupsMetList.Rerender(); RefreshAdoptButtons(); }
     }
-
+ 
+    GameObject PanelFor(Page p)
+    {
+        switch (p)
+        {
+            case Page.Splash: return splashPanel;
+            case Page.SignUp: return signUpPanel;
+            case Page.SignIn: return signInPanel;
+            case Page.Tutorial: return TutorialPanel(tutIndex);
+            case Page.Home: return homePanel;
+            case Page.Scan: return scanPanel;
+            case Page.PupsMet: return pupsMetPanel;
+            case Page.Congrats: return congratsPanel;
+        }
+        return null;
+    }
+ 
+    // Keeps only the current page on, in case another script (an old OnClick, AuthManager,
+    // MainMenuController...) switches a page on or off behind AppFlow's back.
+    void LateUpdate()
+    {
+        if (page == Page.Splash) return;   // SplashScreen hides the splash by itself
+        GameObject target = PanelFor(page);
+        if (target == null) return;
+        if (!target.activeSelf) target.SetActive(true);
+        foreach (var panel in AllPanels())
+            if (panel != null && panel != target && panel.activeSelf) panel.SetActive(false);
+    }
+ 
     IEnumerable<GameObject> AllPanels()
     {
         yield return splashPanel;
@@ -199,65 +282,84 @@ public class AppFlow : MonoBehaviour
         yield return pupsMetPanel;
         yield return congratsPanel;
     }
-
+ 
     GameObject TutorialPanel(int i)
     {
         if (tutorialPanels == null || i < 0 || i >= tutorialPanels.Length) return null;
         return tutorialPanels[i];
     }
-
+ 
     void Update()
     {
         // SplashScreen turns the splash panel off when it has finished fading
         if (page == Page.Splash && (splashPanel == null || !splashPanel.activeSelf))
             ShowPage(Page.SignUp);
-
+ 
         // YourMatches fills its cards when the database answers, so keep the Adopt buttons up to date
         if (page == Page.PupsMet) RefreshAdoptButtons();
     }
-
+ 
     // ------------------------------------------------------------------ sign up / sign in
-
-    void OnAuthenticated(FirebaseUser user)
+ 
+    // AuthManager tells us exactly which button worked, so this no longer depends on
+    // which page is showing or on the Sign Up / Log In button slots.
+    // A remembered login (while the splash is showing) is ignored, so the flow is always
+    // splash -> sign up -> sign in.
+    bool OnAuthPage => page == Page.SignUp || page == Page.SignIn;
+ 
+    void OnSignedUp(FirebaseUser user)
     {
-        if (page == Page.SignUp && waitingSignUp)
-        {
-            waitingSignUp = false;
-            ShowPage(Page.SignIn);
-            if (signInMessage != null) signInMessage.text = "Account created! Please sign in.";
-        }
-        else if (page == Page.SignIn && waitingSignIn)
-        {
-            waitingSignIn = false;
-            friends.Clear();               // a new user: start from what Firebase has for them
-            LoadFriendsFromFirebase();
-            tutIndex = 0;
-            ShowPage(tutorialPanels != null && tutorialPanels.Length > 0 ? Page.Tutorial : Page.Home);
-        }
-        // anything else (e.g. remembered login while the splash is showing) is ignored,
-        // so the flow always goes splash -> sign up -> sign in
+        if (!OnAuthPage) return;
+        ShowPage(Page.SignIn);
+        if (signInMessage != null) signInMessage.text = "Account created! Please sign in.";
     }
-
+ 
+    void OnLoggedIn(FirebaseUser user)
+    {
+        if (!OnAuthPage) return;
+        friends.Clear();               // a new user: start from what Firebase has for them
+        LoadFriendsFromFirebase();
+        StartTutorials(Page.Home);
+    }
+ 
     // ------------------------------------------------------------------ tutorials
-
+ 
+    void StartTutorials(Page whenDone)
+    {
+        afterTutorial = whenDone;
+        tutIndex = 0;
+        bool have = tutorialPanels != null && tutorialPanels.Length > 0 && tutorialPanels[0] != null;
+        ShowPage(have ? Page.Tutorial : whenDone);
+    }
+ 
+    // The ? button on the scanning page (PupButtons calls this).
+    public void ShowTutorialsAgain()
+    {
+        StartTutorials(page == Page.Scan ? Page.Scan : Page.Home);
+    }
+ 
+    int lastNextFrame = -1;
+ 
     void NextTutorial()
     {
-        if (tutorialPanels == null || tutIndex >= tutorialPanels.Length - 1) ShowPage(Page.Home);
+        if (page != Page.Tutorial || lastNextFrame == Time.frameCount) return;   // one page per tap
+        lastNextFrame = Time.frameCount;
+        if (tutorialPanels == null || tutIndex >= tutorialPanels.Length - 1) ShowPage(afterTutorial);
         else { tutIndex++; ShowPage(Page.Tutorial); }
     }
-
+ 
     // ------------------------------------------------------------------ pup friends
-
+ 
     void OnDogInteracted(Transform dog)
     {
         if (page != Page.Scan || adopted != null) return;
         string pup = PetUtils.DogNameOf(dog, pupNames);
         if (string.IsNullOrEmpty(pup) || !friends.Add(pup)) return;
         clearingFriends = false;
-
+ 
         // save to Firebase (the counter updates straight away; Firebase confirms a moment later)
         if (DatabaseManager.Instance != null) DatabaseManager.Instance.RecordPupFriend(pup);
-
+ 
         UpdateCounter();
         if (AllPupsMet)
         {
@@ -270,12 +372,12 @@ public class AppFlow : MonoBehaviour
             ShowPopup(pup + " is now your pup friend! " + friends.Count + "/" + pupNames.Length);
         }
     }
-
+ 
     void LoadFriendsFromFirebase()
     {
         if (DatabaseManager.Instance != null) DatabaseManager.Instance.LoadPupFriends();
     }
-
+ 
     // Firebase answered with this user's pup friends.
     void OnPupFriendsLoaded(List<string> names)
     {
@@ -293,9 +395,9 @@ public class AppFlow : MonoBehaviour
                 if (string.Equals(pup, n.Trim(), System.StringComparison.OrdinalIgnoreCase)) friends.Add(pup);
         }
         if (page == Page.Scan && (friends.Count > 0 || wasAll != AllPupsMet)) UpdateCounter();
-        if (page == Page.PupsMet) RefreshAdoptButtons();
+        if (page == Page.PupsMet) { if (pupsMetList != null) pupsMetList.Rerender(); RefreshAdoptButtons(); }
     }
-
+ 
     void UpdateCounter()
     {
         bool all = AllPupsMet;
@@ -305,26 +407,40 @@ public class AppFlow : MonoBehaviour
         if (counterGroup != null && !all) StartCoroutine(Punch(counterGroup.transform));
         if (all && allPupsMetButton != null) StartCoroutine(Punch(allPupsMetButton.transform));
     }
-
+ 
     // ------------------------------------------------------------------ pups you've met + adopt
-
+ 
     void OpenPupsMet(Page backTo)
     {
         pupsMetBackTo = backTo;
         ShowPage(Page.PupsMet);
     }
-
+ 
     void RefreshAdoptButtons()
     {
         if (pupsMetList == null || pupsMetList.cardsParentTransform == null) return;
         bool canAdopt = AllPupsMet && adopted == null;
         if (lockedHint != null) lockedHint.SetActive(!canAdopt);
-
+ 
         Transform cards = pupsMetList.cardsParentTransform;
         for (int i = 0; i < cards.childCount; i++)
         {
-            Button adopt = FindButton(cards.GetChild(i), adoptButtonName);
-            if (adopt == null) continue;
+            Transform card = cards.GetChild(i);
+            Button adopt = FindButton(card, adoptButtonName);
+            if (adopt == null)
+            {
+                // No Adopt button: tapping the pup's card itself adopts it (once all pups are met).
+                if (wiredCards.Add(card))
+                {
+                    int cardSlot = i;
+                    var img = card.GetComponentInChildren<Image>(true);
+                    if (img != null) img.raycastTarget = true;
+                    var relay = card.gameObject.GetComponent<AboutTapRelay>();
+                    if (relay == null) relay = card.gameObject.AddComponent<AboutTapRelay>();
+                    relay.OnTapped = () => { if (AllPupsMet && adopted == null) AdoptSlot(cardSlot); };
+                }
+                continue;
+            }
             adopt.gameObject.SetActive(canAdopt);
             if (wiredAdoptButtons.Add(adopt))
             {
@@ -333,14 +449,14 @@ public class AppFlow : MonoBehaviour
             }
         }
     }
-
+ 
     static Button FindButton(Transform card, string childName)
     {
         foreach (var b in card.GetComponentsInChildren<Button>(true))
             if (b.name == childName) return b;
         return null;
     }
-
+ 
     void AdoptSlot(int slot)
     {
         var pets = pupsMetList != null ? pupsMetList.CurrentPets : null;
@@ -349,27 +465,20 @@ public class AppFlow : MonoBehaviour
         string pup = string.IsNullOrWhiteSpace(pet.nickname) ? pet.petId : pet.nickname;
         Adopt(pup);
     }
-
+ 
     public void Adopt(string pup)
     {
         if (string.IsNullOrEmpty(pup) || adopted != null) return;
         adopted = pup;
-
+ 
         if (DatabaseManager.Instance != null) DatabaseManager.Instance.RecordAdoption(pup);
         Play(adoptSound);
-
+ 
         if (adoptedText != null) adoptedText.text = "You adopted " + pup + "!";
-        if (adoptedPupImage != null && pupsMetList != null)
-        {
-            Sprite pupSprite = pupsMetList.GetSpriteForPupName(pup);
-            adoptedPupImage.sprite = pupSprite;
-            adoptedPupImage.preserveAspect = true;
-            adoptedPupImage.enabled = pupSprite != null;
-        }
         if (instructionsText != null) instructionsText.text = instructions.Replace("{dog}", pup);
         ShowPage(Page.Congrats);
     }
-
+ 
     // Back to Start: new round on the Home page (still logged in).
     public void BackToStart()
     {
@@ -382,16 +491,16 @@ public class AppFlow : MonoBehaviour
         adopted = null;
         ShowPage(Page.Home);
     }
-
+ 
     // ------------------------------------------------------------------ popup, sound, bounce
-
+ 
     public void ShowPopup(string message)
     {
         if (popup == null || popupText == null || page != Page.Scan) return;
         if (popupRoutine != null) StopCoroutine(popupRoutine);
         popupRoutine = StartCoroutine(PopupRoutine(message));
     }
-
+ 
     IEnumerator PopupRoutine(string message)
     {
         popupText.text = message;
@@ -401,22 +510,29 @@ public class AppFlow : MonoBehaviour
         popup.SetActive(false);
         popupRoutine = null;
     }
-
+ 
     void Play(AudioClip clip)
     {
         if (clip != null) sfx.PlayOneShot(clip);
     }
-
+ 
+    // Small bounce. It grows from the object's OWN size and goes back to it.
+    // (Before, it always went back to size 1, which blew up a counter that was scaled down in the
+    // editor: that was the giant, stretched "Pup Friends: 0/4".)
     IEnumerator Punch(Transform t)
     {
+        if (t == null) yield break;
+        Remember(t);
+        Vector3 normal = normalScale[t];
         const float time = 0.25f;
         for (float x = 0f; x < time; x += Time.unscaledDeltaTime)
         {
             if (t == null) yield break;
             float s = 1f + 0.1f * Mathf.Sin(x / time * Mathf.PI);
-            t.localScale = new Vector3(s, s, 1f);
+            t.localScale = new Vector3(normal.x * s, normal.y * s, normal.z);
             yield return null;
         }
-        if (t != null) t.localScale = Vector3.one;
+        if (t != null) t.localScale = normal;
     }
 }
+ 
