@@ -3,20 +3,11 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
-// DogAboutCardPopup
-// The About button and the pup's description card on the scanning page.
-//   - The About button shows only when exactly 1 pup is on screen (and the card is closed).
-//   - Press About -> the card of THAT pup pops up (and the About button hides).
-//   - Tap the card -> it closes and the About button comes back.
-//   - If the pup on screen changes (another card, a 2nd pup, or no pup), the old card closes
-//     and the About button comes back for the new pup.
-// Put this on XR Origin or AppFlow (NOT on the About button or the card itself).
-// Needs PupButtons on XR Origin.
 public class DogAboutCardPopup : MonoBehaviour
 {
     [Header("Drag These 2 Things")]
-    [SerializeField] private GameObject aboutButton;     // The small "About" button only
-    [SerializeField] private Image cardPopupImage;       // The UI Image that shows the pup's card
+    [SerializeField] private GameObject aboutButton;    
+    [SerializeField] private Image cardPopupImage;      
 
     [Tooltip("Not used any more (pups are found through PupButtons). Safe to leave as it is.")]
     [SerializeField] private Transform petsParent;
@@ -26,7 +17,7 @@ public class DogAboutCardPopup : MonoBehaviour
 
     [SerializeField] private bool tapCardToClose = true;
 
-    private string openFor;           // pup whose card is showing
+    private string openFor;          
     private int lastToggleFrame = -1;
     private CanvasGroup aboutGroup;
     private bool aboutShown = true;
@@ -35,8 +26,6 @@ public class DogAboutCardPopup : MonoBehaviour
     {
         if (aboutButton != null)
         {
-            // Hide the About button with a CanvasGroup instead of turning it off,
-            // so this keeps working even if the script was put on the button by mistake.
             aboutGroup = aboutButton.GetComponent<CanvasGroup>();
             if (aboutGroup == null) aboutGroup = aboutButton.AddComponent<CanvasGroup>();
 
@@ -83,12 +72,10 @@ public class DogAboutCardPopup : MonoBehaviour
 
         bool cardOpen = cardPopupImage != null && cardPopupImage.gameObject.activeSelf;
 
-        // the pup changed (or left, or a 2nd pup came) -> close the old card
         if (cardOpen && current != openFor) { Close(); cardOpen = false; }
 
         SetAboutVisible(current != null && !cardOpen);
 
-        // Backup tap check: works even if something invisible lies on top of the About button / card.
         if (PetUtils.ReadPointer(out Vector2 pos, out bool down, out _, out bool up))
         {
             if (down) pressStart = pos;
@@ -103,8 +90,6 @@ public class DogAboutCardPopup : MonoBehaviour
     private Vector2 pressStart;
     private bool warnedHidden;
 
-    // Keep the card open while it's meant to be open, even if an old OnClick
-    // (e.g. AdopteeCardController's toggle) switches it off again.
     private void LateUpdate()
     {
         if (openFor == null || cardPopupImage == null) return;
@@ -166,7 +151,6 @@ public class DogAboutCardPopup : MonoBehaviour
         openFor = null;
     }
 
-    // Kept so an old OnClick (DogAboutCardPopup > ToggleCard) still works.
     public void ToggleCard()
     {
         if (lastToggleFrame == Time.frameCount) return;

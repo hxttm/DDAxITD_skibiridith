@@ -3,16 +3,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
 
-// PupButtons
-// Buttons on the scanning page. Put this on XR Origin and drag your buttons in. No OnClick events needed.
-//
-//   Always (except in Life size) -> ? is shown
-//   At least 1 pup on screen   -> Wag, Sit and Bark are shown
-//                                 (Wag / Sit / Bark make EVERY pup on screen do it, so it works with 2 pups)
-//   Exactly 1 pup on screen    -> Life size is shown too (the About button is handled by DogAboutCardPopup)
-//   No pup on screen           -> those buttons hide again
-//   ?                          -> shows the tutorial pages again, then comes back to scanning
-//   Life size / Back           -> that pup on the real floor at its real height, and back to scanning
 public class PupButtons : MonoBehaviour
 {
     public static PupButtons Instance { get; private set; }
@@ -70,7 +60,6 @@ public class PupButtons : MonoBehaviour
         if (lifeSizeBackButton == null || !lifeSizeBackButton.gameObject.activeInHierarchy) return false;
         var rt = lifeSizeBackButton.transform as RectTransform;
         if (RectTransformUtility.RectangleContainsScreenPoint(rt, pos, null)) return true;
-        // the arrow picture may be on the parent object
         var parent = rt.parent as RectTransform;
         return parent != null && parent.GetComponent<Button>() != null &&
                RectTransformUtility.RectangleContainsScreenPoint(parent, pos, null);
@@ -113,14 +102,12 @@ public class PupButtons : MonoBehaviour
         if (arCamera == null) arCamera = Camera.main;
 
         bool life = InLifeSize;
-        // leaving the scanning page also ends Life size
         if (life && AppFlow.Instance != null && !AppFlow.Instance.IsScanning) { lifeSize.End(); life = false; }
 
         if (lifeSizeBar != null && lifeSizeBar.activeSelf != life) lifeSizeBar.SetActive(life);
         if (hideInLifeSize != null)
             foreach (var g in hideInLifeSize)
             {
-                // the counter / All pups met panel are handled by AppFlow
                 if (g == null || (AppFlow.Instance != null && AppFlow.Instance.IsCounterObject(g))) continue;
                 if (g.activeSelf == life) g.SetActive(!life);
             }
@@ -130,7 +117,6 @@ public class PupButtons : MonoBehaviour
             if (AppFlow.Instance != null) AppFlow.Instance.RefreshCounter();
         }
 
-        // Backup for the Life size Back button: works even if text or a panel lies on top of it
         if (life && PetUtils.ReadPointer(out Vector2 ppos, out bool pdown, out _, out bool pup))
         {
             if (pdown) backPress = ppos;
@@ -185,7 +171,6 @@ public class PupButtons : MonoBehaviour
         if (b != null && b.gameObject.activeSelf != on) b.gameObject.SetActive(on);
     }
 
-    // Every pup on screen (or the ones just seen, if tracking flickered for a moment).
     List<Transform> TargetDogs()
     {
         var list = new List<Transform>(visible.Count > 0 ? visible : lastVisible);
@@ -193,7 +178,6 @@ public class PupButtons : MonoBehaviour
         return list;
     }
 
-    // Back to normal scanning (Life size Back button, or the scanner's Back button in Life size).
     public void EndLifeSize()
     {
         if (lifeSize != null && lifeSize.IsActive) LifeEndedFrame = Time.frameCount;
@@ -201,7 +185,6 @@ public class PupButtons : MonoBehaviour
         if (lifeSize != null) lifeSize.End();
     }
 
-    // The frame Life size was ended by a Back button (so a 2nd Back listener on the same tap doesn't also go Home).
     public int LifeEndedFrame { get; private set; } = -1;
 
     void StartLifeSize()
@@ -214,7 +197,6 @@ public class PupButtons : MonoBehaviour
         lifeSize.Begin(pup, h);
     }
 
-    // The pup on screen closest to the middle (kept for older scripts).
     public Transform FocusDog()
     {
         if (SingleDog != null) return SingleDog;

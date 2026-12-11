@@ -93,10 +93,8 @@ public class AdopteeCardController : MonoBehaviour
     {
         if (isSaving) return;
 
-        // AppFlow handles adopting (only at 4/4, saves pets/selectedPup), so this card writes nothing itself.
         if (AppFlow.Instance != null)
         {
-            // the pup this card is named after (card "Pico" adopts Pico), not a name left over from before
             string pup = null;
             for (Transform t = transform; t != null && pup == null; t = t.parent) pup = YourMatches.PupOf(t.name);
             if (pup == null) pup = petName;
@@ -126,7 +124,6 @@ public class AdopteeCardController : MonoBehaviour
         PetRecord record = new PetRecord(petId, breed, petName);
         string json = JsonUtility.ToJson(record);
 
-        // ContinueWithOnMainThread: StartCoroutine only works on Unity's main thread
         petRef.SetRawJsonValueAsync(json).ContinueWithOnMainThread(task =>
         {
             bool success = !task.IsFaulted && !task.IsCanceled;

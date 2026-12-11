@@ -47,6 +47,8 @@ public class DatabaseManager : MonoBehaviour
     private DatabaseReference dbRoot;
     private FirebaseAuth auth;
     private bool isInitialized;
+    private string pendingEmailToSave;
+    private string pendingEmailUid;
 
     private readonly object lockObj = new object();
     private List<PetRecord> pendingMatchesToInvoke;
@@ -60,7 +62,14 @@ public class DatabaseManager : MonoBehaviour
         }
 
         Instance = this;
+        AuthManager.OnUserAuthenticated += HandleUserAuthenticated;
         InitializeFirebase();
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+        AuthManager.OnUserAuthenticated -= HandleUserAuthenticated;
     }
 
     private void Update()
@@ -101,19 +110,75 @@ public class DatabaseManager : MonoBehaviour
             dbRoot = database.RootReference;
             isInitialized = true;
 
+            string activeUid = auth?.CurrentUser?.UserId;
+            string activeEmail = auth?.CurrentUser?.Email;
+
+            if (!string.IsNullOrWhiteSpace(pendingEmailToSave))
+            {
+                SaveUserEmail(pendingEmailToSave, pendingEmailUid ?? activeUid);
+            }
+            else if (!string.IsNullOrWhiteSpace(activeEmail) && !string.IsNullOrWhiteSpace(activeUid))
+            {
+                SaveUserEmail(activeEmail, activeUid);
+            }
+
             LoadPupFriends();
             RefreshCurrentUserMatches();
         });
     }
 
-    // ------------------------------------------------------------------ pupFriends (DogName: true/false)
+    private void HandleUserAuthenticated(FirebaseUser user)
+    {
+        if (user == null) return;
 
-    // Writes users/{uid}/pupFriends/{DogName} = true (interacted fully) or false (not interacted fully)
+        if (!string.IsNullOrWhiteSpace(user.Email))
+        {
+            SaveUserEmail(user.Email, user.UserId);
+        }
+
+        LoadPupFriends();
+        RefreshCurrentUserMatches();
+    }
+
+    public void SaveUserEmail(string email, string explicitUid = null)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return;
+
+        string trimmedEmail = email.Trim();
+        string uid = !string.IsNullOrWhiteSpace(explicitUid) ? explicitUid : auth?.CurrentUser?.UserId;
+
+        if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid))
+        {
+            pendingEmailToSave = trimmedEmail;
+            if (!string.IsNullOrWhiteSpace(uid)) pendingEmailUid = uid;
+            Debug.Log($"DatabaseManager: Queued email '{trimmedEmail}' (uid='{uid ?? "null"}', init={isInitialized})");
+            return;
+        }
+
+        pendingEmailToSave = null;
+        pendingEmailUid = null;
+
+        dbRoot.Child("users").Child(uid).Child("email").SetValueAsync(trimmedEmail)
+            .ContinueWithOnMainThread(task =>
+            {
+                if (task.IsFaulted || task.IsCanceled)
+                    Debug.LogWarning($"DatabaseManager: Failed to save user email: {task.Exception}");
+                else
+                    Debug.Log($"DatabaseManager: Saved email '{trimmedEmail}' under users/{uid}/email");
+            });
+    }
+
     public void RecordPupFriend(string petName, bool interactedFully = true)
     {
         string uid = auth?.CurrentUser?.UserId;
         if (!isInitialized || dbRoot == null || string.IsNullOrEmpty(uid) || string.IsNullOrWhiteSpace(petName))
             return;
+
+        string email = auth?.CurrentUser?.Email;
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            dbRoot.Child("users").Child(uid).Child("email").SetValueAsync(email.Trim());
+        }
 
         string cleanName = FormatProperName(petName);
 
@@ -180,10 +245,6 @@ public class DatabaseManager : MonoBehaviour
         });
     }
 
-    // ------------------------------------------------------------------ pets (only written at 4/4 on confirm)
-
-    // Writes ONLY:
-    // "pets": { "selectedPup": "Bao" }
     public void RecordAdoption(string petName)
     {
         string uid = auth?.CurrentUser?.UserId;
@@ -194,6 +255,12 @@ public class DatabaseManager : MonoBehaviour
         {
             Debug.LogWarning("DatabaseManager: Cannot save selectedPup before matchCount is 4/4.");
             return;
+        }
+
+        string email = auth?.CurrentUser?.Email;
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            dbRoot.Child("users").Child(uid).Child("email").SetValueAsync(email.Trim());
         }
 
         string cleanName = FormatProperName(petName);
@@ -217,13 +284,9 @@ public class DatabaseManager : MonoBehaviour
         });
     }
 
-    // Keep method signature so PetSpawner / AR trackers don't break,
-    // but DO NOT write every scanned dog into "pets".
     public void RecordSeenPuppy(string trackedKey, string breed = "", string nickname = "",
         string status = "Fully Vaccinated", string birthday = "N/A", string temperament = "Friendly")
     {
-        // Intentionally does not write to users/{uid}/pets.
-        // Only RecordAdoption() writes the 1 confirmed puppy to users/{uid}/pets after 4/4.
     }
 
     public void RefreshCurrentUserMatches()
@@ -265,7 +328,6 @@ public class DatabaseManager : MonoBehaviour
             string selectedPup = userSnap.Child("pets").Child("selectedPup").Value?.ToString();
             SelectedPetName = selectedPup;
 
-            // Gate: matchCount must be 4/4 AND a confirmed selectedPup must exist for "pets" to show
             if (matchCount >= 4 && !string.IsNullOrWhiteSpace(selectedPup))
             {
                 string cleanName = FormatProperName(selectedPup);
@@ -274,7 +336,6 @@ public class DatabaseManager : MonoBehaviour
             }
             else
             {
-                // Before adoption confirmation, expose the 4/4 pupFriends list for selection
                 DataSnapshot friendsSnap = userSnap.Child("pupFriends");
                 if (friendsSnap.Exists)
                 {

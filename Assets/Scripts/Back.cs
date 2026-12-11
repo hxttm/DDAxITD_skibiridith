@@ -4,8 +4,8 @@ using UnityEngine.UI;
 
 public class Back : MonoBehaviour, IPointerClickHandler
 {
-    [SerializeField] private GameObject panelToClose; // Leave blank to auto-use parent panel
-    [SerializeField] private GameObject panelToOpen;  // Screen to show when going back
+    [SerializeField] private GameObject panelToClose; 
+    [SerializeField] private GameObject panelToOpen;  
 
     private void Awake()
     {

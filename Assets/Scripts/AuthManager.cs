@@ -23,8 +23,6 @@ public class AuthManager : MonoBehaviour
     public TMP_Text statusText;
 
     public static event Action<FirebaseUser> OnUserAuthenticated;
-    // AppFlow listens to these two, so it knows exactly which button worked
-    // (no matter which page or which AuthManager it came from).
     public static event Action<FirebaseUser> OnSignedUp;
     public static event Action<FirebaseUser> OnLoggedIn;
 
@@ -140,7 +138,6 @@ public class AuthManager : MonoBehaviour
             auth.SignOut();
         }
 
-        // AppFlow switches the pages when it's in the scene
         if (AppFlow.Instance == null)
         {
             if (mainAppPanel != null) mainAppPanel.SetActive(false);
@@ -189,12 +186,15 @@ public class AuthManager : MonoBehaviour
         SetStatus(message, false);
         Debug.Log($"Authenticated User UID: {user.UserId} | Email: {user.Email} ({kind})");
 
-        // When AppFlow is in the scene it decides which page comes next.
-        // Switching panels here as well made two scripts fight (and could flash the camera).
         if (AppFlow.Instance == null)
         {
             if (authPanel != null) authPanel.SetActive(false);
             if (mainAppPanel != null) mainAppPanel.SetActive(true);
+        }
+
+        if (DatabaseManager.Instance != null && user != null && !string.IsNullOrWhiteSpace(user.Email))
+        {
+            DatabaseManager.Instance.SaveUserEmail(user.Email, user.UserId);
         }
 
         OnUserAuthenticated?.Invoke(user);

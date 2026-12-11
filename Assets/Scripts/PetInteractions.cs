@@ -1,23 +1,11 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.XR.ARFoundation;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
 
-// PetInteractions
-// Put this on the same GameObject as PetSpawner (XR Origin). PetSpawner is not changed.
-//   Tap a dog          -> Angry   (AngryStart -> AngryCycle for a moment -> AngryEnd) + tap sound
-//   Swipe on a dog     -> Wag     (WigglingTail for a moment)                        + swipe sound
-//   Press and hold dog -> Sit     (SittingStart -> SittingCycle while held -> SittingEnd on release) + hold sound
-// Afterwards the dog goes back to the Idle state (Breathing).
-// Also works on the Life size dog (LifeSizeViewer) and can be triggered by UI buttons (PupButtons).
-// Needs PetUtils.cs in the project.
-//
-// State names must match the boxes in the dog's Animator window exactly.
-// Leave Start or End empty if an action doesn't have that part.
 [RequireComponent(typeof(AudioSource))]
 public class PetInteractions : MonoBehaviour
 {
@@ -55,17 +43,27 @@ public class PetInteractions : MonoBehaviour
 
     public GestureAnimation tap = new GestureAnimation
     {
-        startState = "AngryStart", loopState = "AngryCycle", endState = "AngryEnd", loopSeconds = 1.5f
+        startState = "AngryStart",
+        loopState = "AngryCycle",
+        endState = "AngryEnd",
+        loopSeconds = 1.5f
     };
 
     public GestureAnimation swipe = new GestureAnimation
     {
-        startState = "", loopState = "WigglingTail", endState = "", loopSeconds = 2f, loopCount = 4
+        startState = "",
+        loopState = "WigglingTail",
+        endState = "",
+        loopSeconds = 2f,
+        loopCount = 4
     };
 
     public GestureAnimation hold = new GestureAnimation
     {
-        startState = "SittingStart", loopState = "SittingCycle", endState = "SittingEnd", loopSeconds = 0f
+        startState = "SittingStart",
+        loopState = "SittingCycle",
+        endState = "SittingEnd",
+        loopSeconds = 0f
     };
 
     [Tooltip("How long the blend between animations takes (seconds).")]
@@ -86,15 +84,15 @@ public class PetInteractions : MonoBehaviour
     [Tooltip("Ignore presses that start on a UI button (the see-through page behind the buttons does not count).")]
     public bool ignoreTapsOnUI = true;
 
-    // ---------------------------------------------------------------------
-
     readonly List<Transform> dogs = new List<Transform>();
     readonly Dictionary<Animator, Coroutine> running = new Dictionary<Animator, Coroutine>();
     readonly HashSet<Animator> released = new HashSet<Animator>();
     readonly HashSet<string> warned = new HashSet<string>();
+    readonly Dictionary<Animator, AudioSource> actionSounds = new Dictionary<Animator, AudioSource>();
+    readonly Dictionary<Animator, Coroutine> soundTimers = new Dictionary<Animator, Coroutine>();
+
     AudioSource audioSource;
 
-    // pointer state
     bool pressing, swiped, holding;
     Vector2 pressPos;
     float pressTime;
@@ -110,7 +108,7 @@ public class PetInteractions : MonoBehaviour
     {
         audioSource = GetComponent<AudioSource>();
         audioSource.playOnAwake = false;
-        audioSource.spatialBlend = 0f; // plain 2D sound, always audible
+        audioSource.spatialBlend = 0f;
 
         if (imageManager == null) imageManager = GetComponent<ARTrackedImageManager>();
         if (imageManager == null) imageManager = FindAnyObjectByType<ARTrackedImageManager>();
@@ -123,8 +121,6 @@ public class PetInteractions : MonoBehaviour
         HandlePointer();
     }
 
-    // ------------------------------------------------------------ finding dogs
-
     void RefreshDogList()
     {
         dogs.Clear();
@@ -132,21 +128,25 @@ public class PetInteractions : MonoBehaviour
 
         foreach (var image in imageManager.trackables)
         {
+            if (image == null) continue;
             foreach (Transform child in image.transform)
             {
-                if (child.gameObject.activeInHierarchy && IsDog(child))
+                if (child != null && child.gameObject.activeInHierarchy && IsDog(child))
                     dogs.Add(child);
             }
         }
 
-        // the Life size dog (LifeSizeViewer)
         PetUtils.ExtraDogs.RemoveAll(d => d == null);
         foreach (var d in PetUtils.ExtraDogs)
-            if (d.gameObject.activeInHierarchy && !dogs.Contains(d)) dogs.Add(d);
+        {
+            if (d != null && d.gameObject.activeInHierarchy && !dogs.Contains(d))
+                dogs.Add(d);
+        }
     }
 
     bool IsDog(Transform t)
     {
+        if (t == null) return false;
         if (dogNames == null || dogNames.Length == 0)
             return t.GetComponentInChildren<Renderer>() != null;
 
@@ -158,11 +158,12 @@ public class PetInteractions : MonoBehaviour
     bool TryGetBounds(Transform dog, out Bounds bounds)
     {
         bounds = new Bounds();
+        if (dog == null) return false;
         bool found = false;
         foreach (var r in dog.GetComponentsInChildren<Renderer>())
         {
-            if (!r.enabled) continue;
-            if (r is SpriteRenderer || r.GetComponent<TextMesh>() != null) continue; // skip heart
+            if (r == null || !r.enabled) continue;
+            if (r is SpriteRenderer || r.GetComponent<TextMesh>() != null) continue;
             if (!found) { bounds = r.bounds; found = true; }
             else bounds.Encapsulate(r.bounds);
         }
@@ -179,7 +180,7 @@ public class PetInteractions : MonoBehaviour
         foreach (var dog in dogs)
         {
             if (!TryGetBounds(dog, out Bounds b)) continue;
-            b.Expand(b.size.magnitude * 0.2f); // a bit bigger so it's easy to hit
+            b.Expand(b.size.magnitude * 0.2f);
             if (b.IntersectRay(ray, out float dist) && dist < bestDist)
             {
                 bestDist = dist;
@@ -188,8 +189,6 @@ public class PetInteractions : MonoBehaviour
         }
         return best;
     }
-
-    // ------------------------------------------------------------ input
 
     bool ReadPointer(out Vector2 pos, out bool down, out bool held, out bool up)
     {
@@ -221,23 +220,23 @@ public class PetInteractions : MonoBehaviour
 
     void HandlePointer()
     {
-        // Only on the scanning page (not through Home, Your Matches, tutorials...)
         if (AppFlow.Instance != null && !AppFlow.Instance.IsScanning)
         {
             if (holding && pressDog != null)
             {
                 Animator a = pressDog.GetComponentInChildren<Animator>();
-                if (a != null) released.Add(a);   // let a sitting pup stand up again
+                if (a != null) released.Add(a);
             }
-            pressing = false; holding = false; pressDog = null;
+            pressing = false;
+            holding = false;
+            pressDog = null;
             return;
         }
+
         if (!ReadPointer(out Vector2 pos, out bool down, out bool held, out bool up)) return;
 
         if (down)
         {
-            // Only presses on BUTTONS are ignored. (Before, the see-through scanning page itself
-            // counted as "UI", so every tap, swipe and hold on a dog was thrown away.)
             if (ignoreTapsOnUI && PetUtils.PointerOverButton(pos))
                 return;
 
@@ -253,7 +252,6 @@ public class PetInteractions : MonoBehaviour
 
         float moved = (pos - pressPos).magnitude;
 
-        // SWIPE: finger dragged far enough (starting on a dog, or across one)
         if (held && !swiped && !holding && moved >= minSwipeDistance)
         {
             Transform dog = pressDog != null ? pressDog : DogUnderScreenPoint(pos);
@@ -264,7 +262,6 @@ public class PetInteractions : MonoBehaviour
             }
         }
 
-        // HOLD: finger stays still on a dog long enough
         if (held && !swiped && !holding && pressDog != null
             && moved <= maxTapMove && Time.time - pressTime >= holdTime)
         {
@@ -276,7 +273,6 @@ public class PetInteractions : MonoBehaviour
         {
             if (holding)
             {
-                // let go -> stand up again
                 if (pressDog != null)
                 {
                     Animator a = pressDog.GetComponentInChildren<Animator>();
@@ -285,7 +281,6 @@ public class PetInteractions : MonoBehaviour
             }
             else if (!swiped && moved <= maxTapMove)
             {
-                // TAP: quick press and release
                 Transform dog = DogUnderScreenPoint(pos);
                 if (dog == null) dog = pressDog;
                 if (dog != null) StartGesture(dog, tap, false);
@@ -297,13 +292,11 @@ public class PetInteractions : MonoBehaviour
         }
     }
 
-    // ------------------------------------------------------------ animation + sound
-
-    // Fired whenever the PLAYER plays with a dog (gesture or button). AppFlow uses it for "Pup friends".
     public static event System.Action<Transform> DogInteracted;
 
     void StartGesture(Transform dog, GestureAnimation g, bool untilReleased, bool byPlayer = true)
     {
+        if (dog == null || g == null) return;
         if (byPlayer) DogInteracted?.Invoke(dog);
 
         Animator anim = dog.GetComponentInChildren<Animator>();
@@ -314,7 +307,6 @@ public class PetInteractions : MonoBehaviour
             return;
         }
 
-        // stop whatever this dog was doing
         if (running.TryGetValue(anim, out Coroutine c) && c != null) StopCoroutine(c);
         released.Remove(anim);
 
@@ -322,12 +314,15 @@ public class PetInteractions : MonoBehaviour
         running[anim] = StartCoroutine(PlayGesture(anim, dog.name, g, untilReleased));
     }
 
-    // ------------------------------------------------------------ called by buttons and other scripts
-    // (PupButtons and DogPlaytime use these)
+    public void PlayTap(Transform dog, bool byPlayer = true)
+    {
+        if (dog != null) StartGesture(dog, tap, false, byPlayer);
+    }
 
-    // byPlayer = false when the game does it by itself (e.g. two dogs playing), so it doesn't count as a pup friend.
-    public void PlayTap(Transform dog, bool byPlayer = true)   { if (dog != null) StartGesture(dog, tap, false, byPlayer); }
-    public void PlaySwipe(Transform dog, bool byPlayer = true) { if (dog != null) StartGesture(dog, swipe, false, byPlayer); }
+    public void PlaySwipe(Transform dog, bool byPlayer = true)
+    {
+        if (dog != null) StartGesture(dog, swipe, false, byPlayer);
+    }
 
     public void PlaySit(Transform dog, float seconds, bool byPlayer = true)
     {
@@ -344,21 +339,18 @@ public class PetInteractions : MonoBehaviour
         if (a != null && running.ContainsKey(a)) released.Add(a);
     }
 
-    // The dog's card went out of view (PetSpawner hides the dog): stop animating it, no warnings.
     static bool Live(Animator a) => a != null && a.isActiveAndEnabled;
 
     IEnumerator PlayGesture(Animator anim, string dogName, GestureAnimation g, bool untilReleased)
     {
-        // 1. Start part (played once)
         int start = StateHash(anim, dogName, g.startState);
         if (start != 0) yield return PlayOnce(anim, start);
 
-        // 2. Loop part (for some seconds, or while the finger is held down)
         int loop = StateHash(anim, dogName, g.loopState);
         if (loop != 0 && Live(anim))
         {
             if (!IsIn(anim, loop)) anim.CrossFadeInFixedTime(loop, blendTime, 0);
-            yield return null; // let the Animator start the blend
+            yield return null;
 
             float t = Time.deltaTime;
             int restarts = 0;
@@ -369,22 +361,28 @@ public class PetInteractions : MonoBehaviour
                 bool transitioning = anim.IsInTransition(0);
                 int next = transitioning ? anim.GetNextAnimatorStateInfo(0).shortNameHash : 0;
 
-                bool enteringLoop = transitioning && next == loop;                   // blending into it
+                bool enteringLoop = transitioning && next == loop;
                 bool inLoop = !transitioning && cur.shortNameHash == loop;
-                bool leavingLoop = transitioning && cur.shortNameHash == loop && next != loop; // an Animator arrow is taking it away
+                bool leavingLoop = transitioning && cur.shortNameHash == loop && next != loop;
 
                 float progress = cur.shortNameHash == loop
                     ? (cur.loop ? cur.normalizedTime : Mathf.Min(cur.normalizedTime, 1f))
                     : 0f;
                 float timesPlayed = restarts + progress;
 
-                // finished?
-                if (untilReleased) { if (released.Contains(anim)) break; }
-                else if (g.loopCount > 0) { if (timesPlayed >= g.loopCount - 0.05f || t >= 30f) break; }
-                else if (t >= g.loopSeconds) break;
+                if (untilReleased)
+                {
+                    if (released.Contains(anim)) break;
+                }
+                else if (g.loopCount > 0)
+                {
+                    if (timesPlayed >= g.loopCount - 0.05f || t >= 30f) break;
+                }
+                else if (t >= g.loopSeconds)
+                {
+                    break;
+                }
 
-                // keep it going: restart when the clip ends, or when an Animator
-                // arrow (exit time) tries to send the dog to another state
                 bool clipEnded = inLoop && !cur.loop && cur.normalizedTime >= 1f;
                 bool lost = !enteringLoop && cur.shortNameHash != loop;
                 if (clipEnded || leavingLoop || lost)
@@ -403,13 +401,11 @@ public class PetInteractions : MonoBehaviour
             while (Live(anim) && !released.Contains(anim)) yield return null;
         }
 
-        // 3. End part (played once)
         int end = StateHash(anim, dogName, g.endState);
         if (end != 0 && Live(anim)) yield return PlayOnce(anim, end);
 
         if (g.stopSoundWithAction) StopActionSound(anim);
 
-        // 4. Back to idle
         int idle = StateHash(anim, dogName, idleState);
         if (idle != 0 && Live(anim)) anim.CrossFadeInFixedTime(idle, blendTime, 0);
 
@@ -420,13 +416,11 @@ public class PetInteractions : MonoBehaviour
         }
     }
 
-    // Blend into a state and wait until it has played through once.
     IEnumerator PlayOnce(Animator anim, int hash)
     {
         if (anim == null) yield break;
         if (Live(anim) && !IsIn(anim, hash)) anim.CrossFadeInFixedTime(hash, blendTime, 0);
 
-        // wait until the animator is really in the state (max 1 s)
         float waited = 0f;
         while (Live(anim) && anim.GetCurrentAnimatorStateInfo(0).shortNameHash != hash && waited < 1f)
         {
@@ -434,7 +428,6 @@ public class PetInteractions : MonoBehaviour
             yield return null;
         }
 
-        // wait until it finishes (or the Animator moves on by itself)
         while (Live(anim))
         {
             AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(0);
@@ -449,7 +442,6 @@ public class PetInteractions : MonoBehaviour
         return anim.IsInTransition(0) && anim.GetNextAnimatorStateInfo(0).shortNameHash == hash;
     }
 
-    // Returns 0 if the name is empty or the state doesn't exist (and warns once).
     int StateHash(Animator anim, string dogName, string stateName)
     {
         if (anim == null || string.IsNullOrEmpty(stateName)) return 0;
@@ -461,10 +453,6 @@ public class PetInteractions : MonoBehaviour
             "Clips in its controller: " + ClipNames(anim));
         return 0;
     }
-
-    // Each pup gets its own sound player, so its sound can stop when its action stops.
-    readonly Dictionary<Animator, AudioSource> actionSounds = new Dictionary<Animator, AudioSource>();
-    readonly Dictionary<Animator, Coroutine> soundTimers = new Dictionary<Animator, Coroutine>();
 
     void StartActionSound(Animator anim, GestureAnimation g)
     {
@@ -495,8 +483,15 @@ public class PetInteractions : MonoBehaviour
     void StopActionSound(Animator anim)
     {
         if (anim == null) return;
-        if (soundTimers.TryGetValue(anim, out Coroutine c) && c != null) { StopCoroutine(c); soundTimers.Remove(anim); }
-        if (actionSounds.TryGetValue(anim, out AudioSource src) && src != null) src.Stop();
+        if (soundTimers.TryGetValue(anim, out Coroutine c) && c != null)
+        {
+            StopCoroutine(c);
+            soundTimers.Remove(anim);
+        }
+        if (actionSounds.TryGetValue(anim, out AudioSource src) && src != null)
+        {
+            src.Stop();
+        }
     }
 
     void PlaySound(AudioClip clip)
@@ -509,8 +504,11 @@ public class PetInteractions : MonoBehaviour
     string ClipNames(Animator anim)
     {
         var names = new List<string>();
-        foreach (var c in anim.runtimeAnimatorController.animationClips)
-            if (c != null && !names.Contains(c.name)) names.Add(c.name);
+        if (anim != null && anim.runtimeAnimatorController != null)
+        {
+            foreach (var c in anim.runtimeAnimatorController.animationClips)
+                if (c != null && !names.Contains(c.name)) names.Add(c.name);
+        }
         return string.Join(", ", names);
     }
 

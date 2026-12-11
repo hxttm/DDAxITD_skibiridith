@@ -7,15 +7,10 @@ using UnityEngine.XR.ARFoundation;
 using UnityEngine.InputSystem;
 #endif
 
-// PetUtils
-// Small helpers shared by AppFlow, PupButtons, LifeSizeViewer, DogPlaytime and PetInteractions.
-// You don't add this to any GameObject. Just keep it in Assets/Scripts.
 public static class PetUtils
 {
-    // Dogs that are NOT standing on a card (the Life size dog).
     public static readonly List<Transform> ExtraDogs = new List<Transform>();
 
-    // Returns "Bao" for an object called "Bao", "Bao(Clone)", "Bao (copy)" or "Bao (home)".
     public static string DogNameOf(Transform t, string[] names)
     {
         if (t == null || names == null) return null;
@@ -24,7 +19,6 @@ public static class PetUtils
         return null;
     }
 
-    // Fills "result" with every visible dog: dogs on cards plus dogs on the floor.
     public static void FindDogs(ARTrackedImageManager imageManager, string[] names, List<Transform> result)
     {
         result.Clear();
@@ -59,7 +53,6 @@ public static class PetUtils
         return found;
     }
 
-    // True if a screen tap at screenPos lands on this dog.
     public static bool ScreenPointHitsDog(Camera cam, Vector2 screenPos, Transform dog)
     {
         if (cam == null || dog == null || !TryGetBounds(dog, out Bounds b)) return false;
@@ -95,8 +88,6 @@ public static class PetUtils
 #endif
     }
 
-    // True if the finger / mouse is on something you can press (a Button, the About button, the card).
-    // A see-through page (like the scanning panel) does NOT count, so taps go through it to the dogs.
     public static bool PointerOverUI()
     {
         if (!ReadPointer(out Vector2 pos, out _, out _, out _)) return false;
@@ -121,7 +112,6 @@ public static class PetUtils
         return false;
     }
 
-    // Dogs on cards that are on screen right now (the Life size dog is not included).
     public static void FindVisibleDogs(ARTrackedImageManager imageManager, string[] names, Camera cam, List<Transform> result)
     {
         result.Clear();

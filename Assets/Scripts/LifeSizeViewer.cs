@@ -4,12 +4,6 @@ using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 
-// LifeSizeViewer  (plane detection: "Life size")
-// Put this on XR Origin. XR Origin also needs ARPlaneManager and ARRaycastManager
-// (the AR Mobile template already has both).
-// The Life size button on the scanning page calls Begin("Bao", 0.3).
-// The floor outlines appear; as soon as the camera sees the floor, Bao appears there at his
-// real height. Tap somewhere else on the floor to move him. "Back to scanning" calls End().
 public class LifeSizeViewer : MonoBehaviour
 {
     [Header("References (auto-filled if left empty)")]
@@ -60,7 +54,6 @@ public class LifeSizeViewer : MonoBehaviour
         if (planeManager == null) Debug.LogWarning("[LifeSizeViewer] No ARPlaneManager found. Add one to XR Origin.");
     }
 
-    // realHeightMeters: how tall the real dog is. 0 = keep the prefab's own size.
     public bool Begin(string dogName, float realHeightMeters)
     {
         End();
@@ -76,8 +69,8 @@ public class LifeSizeViewer : MonoBehaviour
         dog.transform.localScale = prefab.transform.localScale;
         if (realHeightMeters > 0f && PetUtils.TryGetBounds(dog.transform, out Bounds b) && b.size.y > 0.001f)
             dog.transform.localScale *= realHeightMeters / b.size.y;
-        dog.SetActive(false);                    // shown once the floor is found
-        PetUtils.ExtraDogs.Add(dog.transform);   // so tap / swipe / hold work on it
+        dog.SetActive(false);                    
+        PetUtils.ExtraDogs.Add(dog.transform);   
 
         DogName = dogName;
         IsActive = true;
@@ -102,7 +95,6 @@ public class LifeSizeViewer : MonoBehaviour
         PauseCards(false);
     }
 
-    // Life size: stop scanning cards and hide the pups standing on them. Back: scanning again.
     bool cardsPaused;
     readonly List<GameObject> hiddenCards = new List<GameObject>();
 
@@ -144,7 +136,6 @@ public class LifeSizeViewer : MonoBehaviour
 
         if (!IsActive || dog == null || raycastManager == null || arCamera == null) return;
 
-        // 1. first time: put the dog where the middle of the screen meets the floor
         if (!placed)
         {
             Vector2 centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
@@ -159,12 +150,11 @@ public class LifeSizeViewer : MonoBehaviour
             return;
         }
 
-        // 2. afterwards: tap the floor to move the dog
         if (!havePointer || !up) return;
-        if (Time.frameCount <= beganFrame + 1) return;              // the Life size button tap itself
-        if (pressStartedOnUI || PetUtils.PointerOverUI()) return;   // tapped a button
-        if ((pos - pressPos).magnitude > 40f) return;               // that was a swipe
-        if (PetUtils.ScreenPointHitsDog(arCamera, pos, dog.transform)) return; // tapped the dog = play, not move
+        if (Time.frameCount <= beganFrame + 1) return;             
+        if (pressStartedOnUI || PetUtils.PointerOverUI()) return;   
+        if ((pos - pressPos).magnitude > 40f) return;               
+        if (PetUtils.ScreenPointHitsDog(arCamera, pos, dog.transform)) return; 
 
         if (raycastManager.Raycast(pos, hits, TrackableType.PlaneWithinPolygon))
             PutDog(hits[0].pose.position);

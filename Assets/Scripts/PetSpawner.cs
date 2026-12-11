@@ -10,17 +10,17 @@ public class PetSpawner : MonoBehaviour
 
     [Header("Aware of each other")]
     public float awareDistance = 1.2f;
-    public float markHeight = 0.5f;   // only used if a dog has no model
+    public float markHeight = 0.5f;   
     public float wiggleSpeed = 12f;
     public float wiggleAngle = 15f;
     public float turnBackSpeed = 5f;
 
     [Header("Heart")]
-    public Sprite heartIcon;          // optional picture; empty = pink ♥ text
+    public Sprite heartIcon;          
     public float heartPictureSize = 0.15f;
     public float beatSpeed = 6f;
     public float beatSize = 0.25f;
-    public float heartGap = 0.05f;    // space between head and heart
+    public float heartGap = 0.05f;    
 
     Dictionary<TrackableId, GameObject> spawned = new Dictionary<TrackableId, GameObject>();
     Dictionary<GameObject, GameObject> marks = new Dictionary<GameObject, GameObject>();
@@ -58,8 +58,7 @@ public class PetSpawner : MonoBehaviour
             return;
         }
         string name = img.referenceImage.name;
-        if (string.IsNullOrEmpty(name)) return; // wait for the name
-
+        if (string.IsNullOrEmpty(name)) return; 
         Debug.Log("FOUND: " + name);
         string id = name.Split('_')[0];
         var prefab = pets.Find(p => p.name == id);
@@ -104,7 +103,7 @@ public class PetSpawner : MonoBehaviour
 
         foreach (var pet in list)
         {
-            if (!pet.activeSelf) continue;   // card not in view
+            if (!pet.activeSelf) continue;  
             var mark = GetMark(pet);
             bool isNear = near.Contains(pet);
             mark.SetActive(isNear);
@@ -126,7 +125,7 @@ public class PetSpawner : MonoBehaviour
 
     Transform Body(GameObject pet)
     {
-        if (!rest.ContainsKey(pet)) rest[pet] = pet.transform.localRotation; // your 0,180,0
+        if (!rest.ContainsKey(pet)) rest[pet] = pet.transform.localRotation; 
         return pet.transform;
     }
 
@@ -144,7 +143,6 @@ public class PetSpawner : MonoBehaviour
     {
         if (marks.TryGetValue(pet, out var m)) return m;
 
-        // find the top of this dog's model
         var rends = pet.GetComponentsInChildren<Renderer>();
 
         m = new GameObject("Heart");

@@ -3,13 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 
-// DogPlaytime  (AR objects interact with one another)
-// Put this on XR Origin.
-// When two dogs get close (move their cards together),
-// they turn to face each other, both wag their tails, a sound plays and a popup says
-// "Bao and Rex are playing together!".
-// Tip: leave "Log Distances" on at first. The Console prints how far apart the dogs are,
-// so you can pick a good Play Distance for your printed cards.
 public class DogPlaytime : MonoBehaviour
 {
     [Header("References (auto-filled if left empty)")]
@@ -48,7 +41,6 @@ public class DogPlaytime : MonoBehaviour
 
     void Update()
     {
-        // pups only play (and make sounds) while you're on the scanning page
         if (AppFlow.Instance != null && !AppFlow.Instance.IsScanning) return;
         PetUtils.FindDogs(imageManager, dogNames, dogs);
 
@@ -106,8 +98,7 @@ public class DogPlaytime : MonoBehaviour
 
         if (pets != null)
         {
-            if (a != null) pets.PlaySwipe(a, false);   // false = not the player, so no free pup friends
-            if (b != null) pets.PlaySwipe(b, false);
+            if (a != null) pets.PlaySwipe(a, false);   
         }
     }
 
